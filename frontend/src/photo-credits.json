@@ -29,5 +29,16 @@
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
     "year": 2012,
     "changes": "Re-encoded as JPEG without metadata; displayed with cropping."
+  },
+  {
+    "key": "rvce-panorama-stitched",
+    "title": "Stitched 360° Campus Facades Panorama",
+    "src": "/campus/rvce-panorama-stitched.jpg",
+    "author": "Rvian00, Murughendra (stitched equirectangular composite)",
+    "source_url": "https://commons.wikimedia.org/wiki/Category:R.V._College_of_Engineering",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "year": "2009–2012",
+    "changes": "Luminance-matched and feathered into a 2048x1024 2:1 equirectangular panorama from the three CC BY-SA 3.0 RVCE campus photographs for 360° viewpoint mode."
   }
 ]

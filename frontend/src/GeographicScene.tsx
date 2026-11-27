@@ -9,11 +9,30 @@ import {
   ExactReportPins,
   PanoramaScene,
   LandmarkDetails,
+  CampusSky,
+  MappedEntrances,
+  CampusStreetscape,
 } from "./StudioScene";
+import { inside, walkable } from "./studio-math";
 import type { Hotspots } from "./hotspots";
 import { usePreferences } from "./preferences";
 import ScenePalette from "./ScenePalette";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  CampusTextureContext,
+  applyShapeWorldUVs,
+  applyWorldPlanarUVs,
+  createCampusEnvironment,
+  createCampusTextureSet,
+  useCampusTextures,
+} from "./campus-textures";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as Controls } from "three-stdlib";
@@ -37,10 +56,19 @@ function Diagnostics() {
   });
   return null;
 }
-function shape(points: number[][]) {
+function shape(points: number[][], holes?: number[][][]) {
   const s = new THREE.Shape();
   points.forEach(([x, z], i) => (i ? s.lineTo(x, -z) : s.moveTo(x, -z)));
   s.closePath();
+  if (holes?.length) {
+    holes.forEach((ring) => {
+      if (ring.length < 3) return;
+      const h = new THREE.Path();
+      ring.forEach(([x, z], i) => (i ? h.lineTo(x, -z) : h.moveTo(x, -z)));
+      h.closePath();
+      s.holes.push(h);
+    });
+  }
   return s;
 }
 function BuildingName({
@@ -243,6 +271,21 @@ function IssuePinBadge({
   );
 }
 
+function wallStuccoColor(p: Feature) {
+  if (p.tags.building === "construction") return "#d6c8b0";
+  if (p.id === "admin") return "#ece8dc";
+  if (p.id === "library" || p.name.toLowerCase().includes("library")) return "#efede7";
+  if (p.id === "food-court" || p.name.toLowerCase().includes("food")) return "#ebd9c0";
+  if (
+    p.id === "osm-133117221" ||
+    p.name.toLowerCase().includes("hostel") ||
+    p.id === "osm-581289525"
+  )
+    return "#e7d8c7";
+  if (p.id === "osm-133053079" || p.id === "civil" || p.id === "cse") return "#eae4d5";
+  return "#e2dfd4";
+}
+
 function Footprint({
   metric,
   p,
@@ -265,7 +308,10 @@ function Footprint({
   isHeatmap?: boolean;
 }) {
   const studio = useStudio();
-  const cut = studio?.mode === "cutaway" && p.id === selected;
+  const textures = useCampusTextures();
+  const holes = (p as { holes?: number[][][] }).holes;
+  const isRoof = p.tags.building === "roof";
+  const cut = studio?.mode === "cutaway" && p.id === selected && !isRoof;
   const level = Math.max(
     1,
     Math.min(studio?.floor ?? 1, Math.ceil((p.height_m - 0.01) / 3.2)),
@@ -284,24 +330,43 @@ function Footprint({
   );
   const slab = useMemo(
     () =>
-      new THREE.ExtrudeGeometry(shape(p.points), {
+      new THREE.ExtrudeGeometry(shape(p.points, holes), {
         depth: 0.035,
         bevelEnabled: false,
       }),
-    [p],
+    [p, holes],
   );
-  useEffect(() => () => slab.dispose(), [slab]);
+  const plinthGeom = useMemo(
+    () =>
+      isRoof
+        ? null
+        : new THREE.ExtrudeGeometry(shape(p.points, holes), {
+            depth: 0.19,
+            bevelEnabled: false,
+          }),
+    [p, holes, isRoof],
+  );
+  useEffect(
+    () => () => {
+      slab.dispose();
+      plinthGeom?.dispose();
+    },
+    [slab, plinthGeom],
+  );
   const [hover, setHover] = useState(false);
   const active = p.id === selected;
   const geometry = useMemo(
     () =>
-      new THREE.ExtrudeGeometry(shape(p.points), {
-        depth: p.height_units,
+      new THREE.ExtrudeGeometry(shape(p.points, holes), {
+        depth: isRoof ? 0.14 : p.height_units,
         bevelEnabled: false,
       }),
-    [p],
+    [p, holes, isRoof],
   );
-  const roof = useMemo(() => new THREE.ShapeGeometry(shape(p.points)), [p]);
+  const roof = useMemo(
+    () => new THREE.ShapeGeometry(shape(p.points, holes)),
+    [p, holes],
+  );
   useEffect(
     () => () => {
       geometry.dispose();
@@ -309,6 +374,15 @@ function Footprint({
     },
     [geometry, roof],
   );
+  const canopyColumns = useMemo(() => {
+    if (!isRoof) return [];
+    const step = Math.max(1, Math.floor(p.points.length / 8));
+    const cols: [number, number][] = [];
+    for (let i = 0; i < p.points.length - 1; i += step) {
+      cols.push([p.points[i][0], p.points[i][1]]);
+    }
+    return cols;
+  }, [isRoof, p.points]);
   const construction = p.tags.building === "construction";
   return (
     <group
@@ -324,7 +398,11 @@ function Footprint({
     >
       {(hover || active) && (
         <BuildingName
-          name={metric ? p.name + " · " + metric.label : p.name + " · ≈ " + p.height_m.toFixed(1) + " m"}
+          name={
+            metric
+              ? p.name + " · " + metric.label
+              : p.name + " · ≈ " + p.height_m.toFixed(1) + " m"
+          }
           position={[
             p.centroid[0],
             cut ? (level * 3.2) / 6 + 1 : p.height_units + 3,
@@ -359,22 +437,51 @@ function Footprint({
       <mesh
         geometry={roof}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.02, 0]}
-        scale={[1.02, 1.02, 1]}
+        position={[-p.centroid[0] * 0.015, 0.02, -p.centroid[1] * 0.015]}
+        scale={[1.015, 1.015, 1]}
       >
         <meshBasicMaterial
           color="#000000"
-          opacity={0.16}
+          opacity={0.14}
           transparent
           depthWrite={false}
         />
       </mesh>
-      {/* Extruded building structure */}
+      {/* Granite architectural skirting base plinth */}
+      {plinthGeom && !cut && (
+        <mesh
+          geometry={plinthGeom}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[-p.centroid[0] * 0.004, 0, -p.centroid[1] * 0.004]}
+          scale={[1.004, 1.004, 1]}
+          receiveShadow
+        >
+          <meshStandardMaterial
+            color="#888981"
+            map={textures?.graniteMap}
+            roughness={0.86}
+          />
+        </mesh>
+      )}
+      {/* Open pavilion support columns for building=roof structures */}
+      {isRoof &&
+        canopyColumns.map(([cx, cz], i) => (
+          <mesh
+            key={i}
+            position={[cx, (p.height_units + 0.1) / 2 + 0.06, cz]}
+            castShadow
+            receiveShadow
+          >
+            <cylinderGeometry args={[0.055, 0.075, p.height_units, 8]} />
+            <meshStandardMaterial color="#676f6b" roughness={0.65} metalness={0.25} />
+          </mesh>
+        ))}
+      {/* Extruded building walls (or elevated canopy slab for building=roof) */}
       <mesh
         userData={{ campusSurface: true }}
         geometry={geometry}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.15, 0]}
+        position={[0, isRoof ? p.height_units + 0.04 : 0.15, 0]}
         castShadow
         receiveShadow
         onClick={(e) => {
@@ -415,40 +522,43 @@ function Footprint({
           <meshStandardMaterial
             clippingPlanes={clip}
             color={
-              active
+              active && (studio?.mode !== "walk" || Boolean(scenarioReduction))
                 ? scenarioReduction
                   ? new THREE.Color("#b4c6a8").lerp(
                       new THREE.Color("#467442"),
                       scenarioReduction / 100,
                     )
-                  : "#8db58d"
+                  : "#9ac29a"
                 : hover
-                  ? "#d6c39a"
+                  ? "#decaa2"
                   : green
-                    ? "#d1d5c7"
-                    : p.id === "admin"
-                      ? "#c8d8c6"
-                      : p.id === "cse"
-                        ? "#dad0bf"
-                        : construction
-                          ? "#cfc4b0"
-                          : "#d4d4cb"
+                    ? "#d5d9cb"
+                    : wallStuccoColor(p)
             }
-            roughness={0.72}
-            metalness={0.06}
+            map={textures?.stuccoMap}
+            bumpMap={textures?.stuccoBump}
+            bumpScale={0.018}
+            roughness={0.8}
+            metalness={0.04}
+            envMapIntensity={0.35}
             transparent={construction}
-            opacity={construction ? 0.65 : 1}
+            opacity={construction ? 0.68 : 1}
           />
         )}
       </mesh>
-      {/* Building roof */}
+      {/* Building roof surface */}
       <mesh
         visible={!cut}
         userData={{ campusSurface: true }}
         geometry={roof}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, p.height_units + 0.16, 0]}
+        position={[0, p.height_units + (isRoof ? 0.19 : 0.16), 0]}
         receiveShadow
+        onClick={(e) => {
+          if (e.delta > 5) return;
+          e.stopPropagation();
+          if (studio?.mode !== "walk") onSelect(p.id);
+        }}
       >
         {metric ? (
           <meshStandardMaterial
@@ -465,27 +575,38 @@ function Footprint({
             emissiveIntensity={
               isHeatmap && reportsForZone.length > 0 ? 0.25 : 0
             }
-            roughness={0.52}
-            metalness={0.12}
+            roughness={0.55}
+            metalness={0.08}
             side={THREE.DoubleSide}
           />
         ) : (
           <meshStandardMaterial
-            color={active ? "#cde0bc" : construction ? "#b0a58e" : "#ece9de"}
-            roughness={0.52}
-            metalness={0.12}
+            color={
+              active && studio?.mode !== "walk"
+                ? "#d2e3c2"
+                : construction
+                  ? "#b5aa93"
+                  : isRoof
+                    ? "#cfd6cc"
+                    : "#ece8dd"
+            }
+            map={isRoof ? textures?.stuccoMap : textures?.roofMap}
+            bumpMap={isRoof ? textures?.stuccoBump : textures?.roofBump}
+            bumpScale={0.014}
+            roughness={0.68}
+            metalness={0.06}
             side={THREE.DoubleSide}
           />
         )}
       </mesh>
-      {/* Architectural roof coping trim */}
+      {/* Architectural roof coping parapet edge */}
       <lineSegments
         visible={!cut}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, p.height_units + 0.17, 0]}
+        position={[0, p.height_units + (isRoof ? 0.2 : 0.175), 0]}
       >
         <edgesGeometry args={[roof]} />
-        <lineBasicMaterial color={active ? "#3e6d38" : "#bac4b2"} />
+        <lineBasicMaterial color={active ? "#3e6d38" : "#afa998"} />
       </lineSegments>
       {cut &&
         Array.from({ length: level }, (_, i) => (
@@ -522,9 +643,13 @@ function Footprint({
   );
 }
 function Roads({ layer }: { layer?: string }) {
-  const { walkwaysGeom, serviceGeom } = useMemo(() => {
+  const display = usePreferences();
+  const textures = useCampusTextures();
+  const { walkwaysGeom, curbsGeom, serviceGeom, parkingGeom } = useMemo(() => {
     const walkChunks: THREE.BufferGeometry[] = [];
+    const curbChunks: THREE.BufferGeometry[] = [];
     const serviceChunks: THREE.BufferGeometry[] = [];
+    const parkingChunks: THREE.BufferGeometry[] = [];
     for (const road of data.roads) {
       const isWalkway = ["footway", "pedestrian", "path", "steps"].includes(
         road.tags.highway || "",
@@ -537,46 +662,125 @@ function Roads({ layer }: { layer?: string }) {
           dz = bz - az;
         const length = Math.hypot(dx, dz);
         if (!length) continue;
+        const angle = -Math.atan2(dz, dx);
+        const mx = (ax + bx) / 2,
+          mz = (az + bz) / 2;
         const g = new THREE.BoxGeometry(length, 0.025, road.width_units);
-        g.rotateY(-Math.atan2(dz, dx));
-        g.translate((ax + bx) / 2, 0.12, (az + bz) / 2);
+        g.rotateY(angle);
+        g.translate(mx, 0.12, mz);
         target.push(g);
+
+        const curb = new THREE.BoxGeometry(
+          length,
+          0.02,
+          road.width_units + 0.08,
+        );
+        curb.rotateY(angle);
+        curb.translate(mx, 0.105, mz);
+        curbChunks.push(curb);
+      }
+    }
+    const rawParking = (
+      data as unknown as {
+        parking_areas?: { id: string; points: number[][] }[];
+      }
+    ).parking_areas;
+    if (rawParking) {
+      for (const p of rawParking) {
+        if (p.points.length < 3) continue;
+        const g = new THREE.ShapeGeometry(shape(p.points));
+        g.rotateX(-Math.PI / 2);
+        g.translate(0, 0.095, 0);
+        parkingChunks.push(g);
       }
     }
     const walkwaysGeom = walkChunks.length ? mergeGeometries(walkChunks) : null;
+    if (walkwaysGeom) applyWorldPlanarUVs(walkwaysGeom, 0.55);
+    const curbsGeom = curbChunks.length ? mergeGeometries(curbChunks) : null;
+    if (curbsGeom) applyWorldPlanarUVs(curbsGeom, 0.45);
     const serviceGeom = serviceChunks.length
       ? mergeGeometries(serviceChunks)
       : null;
+    if (serviceGeom) applyWorldPlanarUVs(serviceGeom, 1.25);
+    const parkingGeom = parkingChunks.length
+      ? mergeGeometries(parkingChunks)
+      : null;
+    if (parkingGeom) applyWorldPlanarUVs(parkingGeom, 1.25);
     walkChunks.forEach((g) => g.dispose());
+    curbChunks.forEach((g) => g.dispose());
     serviceChunks.forEach((g) => g.dispose());
-    return { walkwaysGeom, serviceGeom };
+    parkingChunks.forEach((g) => g.dispose());
+    return { walkwaysGeom, curbsGeom, serviceGeom, parkingGeom };
   }, []);
 
   useEffect(
     () => () => {
       walkwaysGeom?.dispose();
+      curbsGeom?.dispose();
       serviceGeom?.dispose();
+      parkingGeom?.dispose();
     },
-    [walkwaysGeom, serviceGeom],
+    [walkwaysGeom, curbsGeom, serviceGeom, parkingGeom],
   );
 
   return (
     <>
+      {parkingGeom && (
+        <mesh geometry={parkingGeom} receiveShadow>
+          <meshStandardMaterial
+            color={display.dark ? "#636a6e" : "#9da4a8"}
+            map={textures?.asphaltMap}
+            bumpMap={textures?.asphaltBump}
+            bumpScale={0.015}
+            roughness={0.86}
+            metalness={0.04}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+      {curbsGeom && (
+        <mesh geometry={curbsGeom} receiveShadow>
+          <meshStandardMaterial
+            color={display.dark ? "#8b877d" : "#dcd8cc"}
+            map={textures?.curbMap}
+            roughness={0.86}
+            metalness={0.02}
+          />
+        </mesh>
+      )}
       {walkwaysGeom && (
         <mesh geometry={walkwaysGeom} receiveShadow>
           <meshStandardMaterial
-            color={layer === "walkways" ? "#448151" : "#eae4d6"}
-            roughness={0.78}
-            metalness={0.04}
+            color={
+              layer === "walkways"
+                ? "#448151"
+                : display.dark
+                  ? "#9b968a"
+                  : "#e3dcd0"
+            }
+            map={layer === "walkways" ? null : textures?.paverMap}
+            bumpMap={layer === "walkways" ? null : textures?.paverBump}
+            bumpScale={0.018}
+            roughness={0.82}
+            metalness={0.02}
           />
         </mesh>
       )}
       {serviceGeom && (
         <mesh geometry={serviceGeom} receiveShadow>
           <meshStandardMaterial
-            color={layer === "walkways" ? "#ccc4b2" : "#dfd8c8"}
-            roughness={0.65}
-            metalness={0.08}
+            color={
+              layer === "walkways"
+                ? "#7c776b"
+                : display.dark
+                  ? "#666e73"
+                  : "#969ea4"
+            }
+            map={layer === "walkways" ? null : textures?.asphaltMap}
+            bumpMap={layer === "walkways" ? null : textures?.asphaltBump}
+            bumpScale={0.014}
+            roughness={0.8}
+            metalness={0.05}
           />
         </mesh>
       )}
@@ -676,64 +880,249 @@ function InfrastructurePins({
     </group>
   );
 }
-function Windows({ exclude }: { exclude?: string }) {
-  const windows = useMemo(() => {
-    const transforms: THREE.Matrix4[] = [];
+function ArchitecturalFacades({ exclude }: { exclude?: string }) {
+  const textures = useCampusTextures();
+  const { glassTransforms, trimTransforms, bandTransforms } = useMemo(() => {
+    const glassTransforms: THREE.Matrix4[] = [];
+    const trimTransforms: THREE.Matrix4[] = [];
+    const bandTransforms: THREE.Matrix4[] = [];
     const obj = new THREE.Object3D();
+
+    const addMatrix = (
+      list: THREE.Matrix4[],
+      px: number,
+      py: number,
+      pz: number,
+      rotY: number,
+      sx = 1,
+      sy = 1,
+      sz = 1,
+    ) => {
+      obj.position.set(px, py, pz);
+      obj.rotation.set(0, rotY, 0);
+      obj.scale.set(sx, sy, sz);
+      obj.updateMatrix();
+      list.push(obj.matrix.clone());
+    };
+
     for (const p of data.buildings) {
-      if (p.tags.building === "construction" || p.id === exclude) continue;
+      if (
+        p.tags.building === "construction" ||
+        p.tags.building === "roof" ||
+        p.id === exclude
+      )
+        continue;
       const mappedLevels = Number(p.tags["building:levels"]);
-      const floors = Math.max(1, Math.min(50, Number.isFinite(mappedLevels) && mappedLevels > 0 ? Math.round(mappedLevels) : Math.round(p.height_m / 3.2)));
+      const floors = Math.max(
+        1,
+        Math.min(
+          50,
+          Number.isFinite(mappedLevels) && mappedLevels > 0
+            ? Math.round(mappedLevels)
+            : Math.round(p.height_m / 3.2),
+        ),
+      );
       const floorHeight = p.height_units / floors;
-      for (let e = 1; e < p.points.length; e++) {
-        const [ax, az] = p.points[e - 1],
-          [bx, bz] = p.points[e],
-          dx = bx - ax,
-          dz = bz - az,
-          len = Math.hypot(dx, dz);
-        if (len < 0.8) continue;
-        const count = Math.floor(len / 0.65);
-        for (let j = 1; j <= count; j++) {
-          for (let floor = 0; floor < floors; floor++) {
+      const holes = (p as { holes?: number[][][] }).holes ?? [];
+      const rings = [p.points, ...holes];
+
+      const inSolid = (x: number, z: number) =>
+        inside([x, z], p.points) && !holes.some((h) => inside([x, z], h));
+
+      for (const ring of rings) {
+        for (let e = 1; e < ring.length; e++) {
+          const [ax, az] = ring[e - 1],
+            [bx, bz] = ring[e],
+            dx = bx - ax,
+            dz = bz - az,
+            len = Math.hypot(dx, dz);
+          if (len < 0.75) continue;
+
+          const angle = -Math.atan2(dz, dx);
+          let nx = -dz / len,
+            nz = dx / len;
+          const mx = (ax + bx) / 2,
+            mz = (az + bz) / 2;
+          if (inSolid(mx + nx * 0.1, mz + nz * 0.1)) {
+            nx = -nx;
+            nz = -nz;
+          }
+
+          // Continuous horizontal floor slab / lintel bands on long facades
+          if (len >= 1.2) {
+            for (let floor = 1; floor <= floors; floor++) {
+              addMatrix(
+                bandTransforms,
+                mx + nx * 0.02,
+                0.15 + floor * floorHeight,
+                mz + nz * 0.02,
+                angle,
+                len,
+                0.055,
+                0.045,
+              );
+            }
+          }
+
+          const count = Math.floor(len / 0.65);
+          for (let j = 1; j <= count; j++) {
             const t = j / (count + 1);
-            obj.position.set(ax + dx * t, (floor + 0.55) * floorHeight, az + dz * t);
-            obj.rotation.set(0, -Math.atan2(dz, dx), 0);
-            obj.updateMatrix();
-            transforms.push(obj.matrix.clone());
+            const wx = ax + dx * t;
+            const wz = az + dz * t;
+
+            // Vertical structural column pilasters every 2 window bays
+            if (j % 2 === 1 && len > 1.3) {
+              addMatrix(
+                bandTransforms,
+                ax + dx * ((j - 0.5) / (count + 1)) + nx * 0.022,
+                0.15 + p.height_units / 2,
+                az + dz * ((j - 0.5) / (count + 1)) + nz * 0.022,
+                angle,
+                0.075,
+                p.height_units,
+                0.05,
+              );
+            }
+
+            for (let floor = 0; floor < floors; floor++) {
+              const wy = 0.15 + (floor + 0.54) * floorHeight;
+              // Tinted sky-reflective window pane
+              addMatrix(
+                glassTransforms,
+                wx + nx * 0.014,
+                wy,
+                wz + nz * 0.014,
+                angle,
+                0.22,
+                0.22,
+                0.022,
+              );
+              // Concrete window surround trim
+              addMatrix(
+                trimTransforms,
+                wx + nx * 0.008,
+                wy,
+                wz + nz * 0.008,
+                angle,
+                0.27,
+                0.26,
+                0.02,
+              );
+              // Projecting sunshade concrete chajja above each window
+              addMatrix(
+                trimTransforms,
+                wx + nx * 0.045,
+                wy + 0.135,
+                wz + nz * 0.045,
+                angle,
+                0.31,
+                0.036,
+                0.095,
+              );
+            }
           }
         }
       }
     }
-    return transforms;
+    return { glassTransforms, trimTransforms, bandTransforms };
   }, [exclude]);
-  const ref = useRef<THREE.InstancedMesh>(null);
+
+  const glassRef = useRef<THREE.InstancedMesh>(null);
+  const trimRef = useRef<THREE.InstancedMesh>(null);
+  const bandRef = useRef<THREE.InstancedMesh>(null);
+
   useLayoutEffect(() => {
-    windows.forEach((m, i) => ref.current!.setMatrixAt(i, m));
-    ref.current!.instanceMatrix.needsUpdate = true;
-  }, [windows]);
+    const syncMesh = (
+      ref: React.RefObject<THREE.InstancedMesh | null>,
+      list: THREE.Matrix4[],
+    ) => {
+      if (!ref.current || list.length === 0) return;
+      list.forEach((m, i) => ref.current!.setMatrixAt(i, m));
+      ref.current.instanceMatrix.needsUpdate = true;
+      ref.current.computeBoundingSphere();
+    };
+    syncMesh(glassRef, glassTransforms);
+    syncMesh(trimRef, trimTransforms);
+    syncMesh(bandRef, bandTransforms);
+  }, [glassTransforms, trimTransforms, bandTransforms]);
+
   return (
-    <instancedMesh ref={ref} args={[undefined, undefined, windows.length]}>
-      <boxGeometry args={[0.22, 0.24, 0.04]} />
-      <meshStandardMaterial color="#466575" roughness={0.16} metalness={0.82} />
-    </instancedMesh>
+    <>
+      {glassTransforms.length > 0 && (
+        <instancedMesh
+          key={`g-${glassTransforms.length}`}
+          ref={glassRef}
+          args={[undefined, undefined, glassTransforms.length]}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color="#e8eff2"
+            map={textures?.windowMap}
+            roughnessMap={textures?.windowRoughness}
+            bumpMap={textures?.windowBump}
+            bumpScale={0.015}
+            emissive="#122733"
+            emissiveIntensity={0.22}
+            roughness={0.88}
+            metalness={0.48}
+            envMapIntensity={1.25}
+          />
+        </instancedMesh>
+      )}
+      {trimTransforms.length > 0 && (
+        <instancedMesh
+          key={`t-${trimTransforms.length}`}
+          ref={trimRef}
+          args={[undefined, undefined, trimTransforms.length]}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color="#e2dcd0"
+            bumpMap={textures?.stuccoBump}
+            bumpScale={0.01}
+            roughness={0.78}
+            metalness={0.04}
+          />
+        </instancedMesh>
+      )}
+      {bandTransforms.length > 0 && (
+        <instancedMesh
+          key={`b-${bandTransforms.length}`}
+          ref={bandRef}
+          args={[undefined, undefined, bandTransforms.length]}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color="#d0c9b9"
+            bumpMap={textures?.stuccoBump}
+            bumpScale={0.012}
+            roughness={0.82}
+            metalness={0.03}
+          />
+        </instancedMesh>
+      )}
+    </>
   );
 }
 
 const campusTrees: [number, number][] = [
   [7.24, -5.71],
-  [22.01, -13.26],
   [5.69, -5.37],
   [-25.84, -24.03],
   [-13.5, -6.9],
   [-43.1, 7.6],
-  [-46.7, 4.5],
-  [-36.0, 16.8],
+  [-46.5, 4.45],
+  [-31.66, 15.37],
+  [-12.46, 3.64],
+  [1.69, -17.49],
+  [0.07, -7.34],
+  [3.6, -5.14],
+  [9.29, 21.89],
   [-12.0, 3.5],
   [-28.7, -15.0],
   [-25.7, -11.9],
   [-31.7, -18.1],
   [-38.3, -11.4],
-  [-36.8, -9.8],
   [-39.9, -12.9],
   [-43.4, -6.2],
   [-13.9, -37.0],
@@ -742,16 +1131,31 @@ const campusTrees: [number, number][] = [
   [8.7, 21.1],
   [11.1, 22.5],
   [6.4, 19.7],
+  [-17.2, 5.2],
+  [-5.2, -16.2],
 ];
 
 function Ground() {
-  const geom = useMemo(() => new THREE.ShapeGeometry(shape(data.boundary)), []);
+  const textures = useCampusTextures();
+  const geom = useMemo(() => {
+    const g = new THREE.ShapeGeometry(shape(data.boundary));
+    applyShapeWorldUVs(g, 1.3);
+    return g;
+  }, []);
   const greens = useMemo(
     () =>
-      data.green.map((p) => ({
-        id: p.id,
-        geom: new THREE.ShapeGeometry(shape(p.points)),
-      })),
+      data.green.map((p) => {
+        const g = new THREE.ShapeGeometry(shape(p.points));
+        applyShapeWorldUVs(g, 1.1);
+        return {
+          id: p.id,
+          geom: g,
+        };
+      }),
+    [],
+  );
+  const validTrees = useMemo(
+    () => campusTrees.filter(([x, z]) => walkable(x, z)),
     [],
   );
   const display = usePreferences();
@@ -772,7 +1176,7 @@ function Ground() {
       >
         <planeGeometry args={[500, 500]} />
         <meshStandardMaterial
-          color={display.dark ? "#677b78" : "#e2ebe0"}
+          color={display.dark ? "#596a66" : "#d8e3d3"}
           roughness={0.95}
           metalness={0.02}
         />
@@ -785,9 +1189,12 @@ function Ground() {
         receiveShadow
       >
         <meshStandardMaterial
-          color={display.dark ? "#81947e" : "#dde6cf"}
-          roughness={0.9}
-          metalness={0.04}
+          color={display.dark ? "#7d9179" : "#dce5cd"}
+          map={textures?.grassMap}
+          bumpMap={textures?.grassBump}
+          bumpScale={0.015}
+          roughness={0.92}
+          metalness={0.02}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -801,59 +1208,98 @@ function Ground() {
           receiveShadow
         >
           <meshStandardMaterial
-            color={display.dark ? "#719363" : "#94b777"}
+            color={display.dark ? "#698f5c" : "#9dc17f"}
+            map={textures?.grassMap}
+            bumpMap={textures?.grassBump}
+            bumpScale={0.016}
             roughness={0.88}
             metalness={0.02}
             side={THREE.DoubleSide}
           />
         </mesh>
       ))}
-      {/* Trees */}
-      {campusTrees.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          {/* Ground Contact Shadow */}
-          <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[0.65, 12]} />
-            <meshBasicMaterial
-              color="#000000"
-              opacity={0.14}
-              transparent
-              depthWrite={false}
-            />
-          </mesh>
-          {/* Trunk */}
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <cylinderGeometry args={[0.07, 0.1, 0.9, 6]} />
-            <meshStandardMaterial
-              color="#554435"
-              roughness={0.92}
-              metalness={0.04}
-            />
-          </mesh>
-          {/* Lower Foliage Dome */}
-          <mesh position={[0, 1.0, 0]} castShadow>
-            <dodecahedronGeometry args={[0.55, 1]} />
-            <meshStandardMaterial
-              color={
-                i % 3 === 0 ? "#3f6a36" : i % 3 === 1 ? "#4a783e" : "#558847"
-              }
-              roughness={0.82}
-              metalness={0.02}
-            />
-          </mesh>
-          {/* Upper Sunlit Canopy Dome */}
-          <mesh position={[0, 1.35, 0]} castShadow>
-            <dodecahedronGeometry args={[0.42, 1]} />
-            <meshStandardMaterial
-              color={
-                i % 3 === 0 ? "#4e7d43" : i % 3 === 1 ? "#58884c" : "#639854"
-              }
-              roughness={0.8}
-              metalness={0.02}
-            />
-          </mesh>
-        </group>
-      ))}
+      {/* Varied Bengaluru Campus Trees: Royal Palms, Columnar Ashokas & Shade Canopies */}
+      {validTrees.map(([x, z], i) => {
+        const species = i % 3; // 0 = broad shade tree, 1 = palm, 2 = columnar ashoka
+        return (
+          <group key={i} position={[x, 0, z]}>
+            <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[species === 2 ? 0.38 : 0.62, 12]} />
+              <meshBasicMaterial
+                color="#000000"
+                opacity={0.14}
+                transparent
+                depthWrite={false}
+              />
+            </mesh>
+            {species === 1 ? (
+              <>
+                <mesh position={[0, 0.86, 0]} rotation={[0.04, i, 0]} castShadow>
+                  <cylinderGeometry args={[0.036, 0.075, 1.72, 6]} />
+                  <meshStandardMaterial color="#6e5a47" roughness={0.9} />
+                </mesh>
+                <mesh position={[0, 1.74, 0]} castShadow>
+                  <dodecahedronGeometry args={[0.16, 0]} />
+                  <meshStandardMaterial color="#3c662e" roughness={0.8} />
+                </mesh>
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((f) => {
+                  const angle = (f * Math.PI * 2) / 8 + (i % 3) * 0.25;
+                  return (
+                    <group key={f} position={[0, 1.72, 0]} rotation={[0, angle, 0]}>
+                      <mesh position={[0, 0.05, 0.24]} rotation={[-0.22, 0, 0]} castShadow>
+                        <boxGeometry args={[0.2, 0.025, 0.48]} />
+                        <meshStandardMaterial color="#4b7b39" roughness={0.78} />
+                      </mesh>
+                      <mesh position={[0, -0.02, 0.62]} rotation={[0.38, 0, 0]} castShadow>
+                        <boxGeometry args={[0.14, 0.022, 0.42]} />
+                        <meshStandardMaterial color="#3f6e30" roughness={0.8} />
+                      </mesh>
+                    </group>
+                  );
+                })}
+              </>
+            ) : species === 2 ? (
+              <>
+                <mesh position={[0, 0.35, 0]} castShadow>
+                  <cylinderGeometry args={[0.05, 0.075, 0.7, 6]} />
+                  <meshStandardMaterial color="#584637" roughness={0.92} />
+                </mesh>
+                <mesh position={[0, 1.05, 0]} castShadow>
+                  <coneGeometry args={[0.32, 1.35, 8]} />
+                  <meshStandardMaterial color="#3c6b35" roughness={0.82} />
+                </mesh>
+              </>
+            ) : (
+              <>
+                <mesh position={[0, 0.14, 0]} castShadow>
+                  <cylinderGeometry args={[0.085, 0.1, 0.28, 7]} />
+                  <meshStandardMaterial color="#ece9e0" roughness={0.92} />
+                </mesh>
+                <mesh position={[0, 0.31, 0]} castShadow>
+                  <cylinderGeometry args={[0.083, 0.085, 0.07, 7]} />
+                  <meshStandardMaterial color="#b3392e" roughness={0.88} />
+                </mesh>
+                <mesh position={[0, 0.56, 0]} castShadow>
+                  <cylinderGeometry args={[0.068, 0.082, 0.44, 7]} />
+                  <meshStandardMaterial color="#584636" roughness={0.92} />
+                </mesh>
+                <mesh position={[0, 0.98, 0]} castShadow>
+                  <dodecahedronGeometry args={[0.56, 1]} />
+                  <meshStandardMaterial color="#426e37" roughness={0.82} />
+                </mesh>
+                <mesh position={[-0.22, 1.18, 0.14]} castShadow>
+                  <dodecahedronGeometry args={[0.38, 1]} />
+                  <meshStandardMaterial color="#518144" roughness={0.8} />
+                </mesh>
+                <mesh position={[0.2, 1.24, -0.12]} castShadow>
+                  <dodecahedronGeometry args={[0.36, 1]} />
+                  <meshStandardMaterial color="#5c8e4d" roughness={0.78} />
+                </mesh>
+              </>
+            )}
+          </group>
+        );
+      })}
     </>
   );
 }
@@ -918,6 +1364,50 @@ function Camera({
     />
   );
 }
+function CampusLightingEnvironment({ dark }: { dark: boolean }) {
+  const { gl, scene } = useThree();
+  useEffect(() => {
+    const env = createCampusEnvironment(gl, dark);
+    scene.environment = env;
+    scene.environmentIntensity = dark ? 0.55 : 0.78;
+    return () => {
+      if (scene.environment === env) scene.environment = null;
+      env.dispose();
+    };
+  }, [gl, scene, dark]);
+  return null;
+}
+
+function CampusTextureProvider({ children }: { children: ReactNode }) {
+  const { gl } = useThree();
+  const textures = useMemo(
+    () => createCampusTextureSet(gl.capabilities.getMaxAnisotropy()),
+    [gl],
+  );
+  useEffect(() => () => textures.dispose(), [textures]);
+  return (
+    <CampusTextureContext.Provider value={textures}>
+      {children}
+    </CampusTextureContext.Provider>
+  );
+}
+
+function ContextLossGuard({ onLost }: { onLost: () => void }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    let alive = true;
+    const handleLost = () => {
+      if (alive) onLost();
+    };
+    gl.domElement.addEventListener("webglcontextlost", handleLost);
+    return () => {
+      alive = false;
+      gl.domElement.removeEventListener("webglcontextlost", handleLost);
+    };
+  }, [gl, onLost]);
+  return null;
+}
+
 export default function GeographicScene({
   heat,
   selected,
@@ -967,17 +1457,12 @@ export default function GeographicScene({
         3D graphics are unavailable. Select “2D map” to keep exploring.
       </div>
     );
-  if (
+  const isPano =
     studio?.mode === "panorama" &&
-    studio.panoramas.some((p) => p.id === studio.panorama)
-  )
-    return (
-      <Canvas key="panorama" frameloop="demand" dpr={[1, 1.5]}>
-        <PanoramaScene />
-      </Canvas>
-    );
+    studio.panoramas.some((p) => p.id === studio.panorama);
   return (
-    <Canvas key="campus"
+    <Canvas
+      key="campus"
       shadows="soft"
       orthographic
       camera={{ position: [65, 65, 80], zoom: 8, near: 0.1, far: 450 }}
@@ -994,76 +1479,86 @@ export default function GeographicScene({
         gl.setClearColor(display.dark ? "#879d9d" : "#eaf0e9");
         gl.shadowMap.enabled = true;
         gl.shadowMap.type = THREE.PCFSoftShadowMap;
-        gl.domElement.addEventListener(
-          "webglcontextlost",
-          () => setLost(true),
-          { once: true },
-        );
       }}
     >
-      <ScenePalette />
-      <fog
-        attach="fog"
-        args={[display.dark ? "#879d9d" : "#eaf0e9", 110, 340]}
-      />
-      <hemisphereLight
-        color={display.dark ? "#dce8fb" : "#f0f5ff"}
-        groundColor={display.dark ? "#a6ae92" : "#cbd8c0"}
-        intensity={studio?.mode === "sun" ? 0.22 : display.dark ? 1.5 : 1.25}
-      />
-      <directionalLight
-        position={[-42, 68, 38]}
-        intensity={studio?.mode === "sun" ? 0 : display.dark ? 1.8 : 2.3}
-        color={display.dark ? "#d6e5d3" : "#fffcf2"}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-near={10}
-        shadow-camera-far={240}
-        shadow-camera-left={-85}
-        shadow-camera-right={85}
-        shadow-camera-top={85}
-        shadow-camera-bottom={-85}
-        shadow-bias={-0.0003}
-        shadow-normalBias={0.02}
-      />
-      <directionalLight
-        position={[45, 30, -35]}
-        intensity={studio?.mode === "sun" ? 0 : display.dark ? 0.35 : 0.55}
-        color="#c2d5e5"
-      />
+      <ContextLossGuard onLost={() => setLost(true)} />
       <Diagnostics />
-      <Ground />
-      <Roads layer={layer} />
-      <WalkRouteLine route={walkRoute} />
-      {(layer === "infrastructure" || layer === "green") && (
-        <InfrastructurePins onSelectAsset={onSelectAsset} />
-      )}
-      {data.buildings.map((p) => (
-        <Footprint
-          metric={heat?.byId.get(p.id)}
-          key={p.osm_id}
-          p={p}
-          selected={selected}
-          onSelect={onSelect}
-          green={layer === "green"}
-          isHeatmap={layer === "heatmap"}
-          scenarioReduction={scenarioReduction}
-          reportsForZone={reportsByZone.get(p.id) || []}
-          onReport={onReport}
-        />
-      ))}
-      <Windows exclude={studio?.mode === "cutaway" ? selected : undefined} />
-      {studio?.mode !== "cutaway" && <LandmarkDetails />}
-      <SurfacePicker />
-      <ProposalObjects />
-      <MeasurementObjects />
-      <ExactReportPins reports={reports} onReport={onReport} />
-      {studio?.mode === "edit" && studio.compare && <ComparisonRender />}
-      {studio?.mode === "sun" && <SunLight />}
-      {studio?.mode === "walk" ? (
-        <WalkCamera selected={selected} />
+      {isPano ? (
+        <PanoramaScene />
       ) : (
-        <Camera command={command} />
+        <>
+          <ScenePalette />
+          <CampusSky dark={display.dark} />
+          <CampusLightingEnvironment dark={display.dark} />
+          <fog
+            attach="fog"
+            args={[display.dark ? "#6d8484" : "#dde9e9", 135, 375]}
+          />
+          <hemisphereLight
+            color={display.dark ? "#dce8fb" : "#f0f5ff"}
+            groundColor={display.dark ? "#a6ae92" : "#cbd8c0"}
+            intensity={studio?.mode === "sun" ? 0.22 : display.dark ? 1.5 : 1.25}
+          />
+          <directionalLight
+            position={[-42, 68, 38]}
+            intensity={studio?.mode === "sun" ? 0 : display.dark ? 1.8 : 2.3}
+            color={display.dark ? "#d6e5d3" : "#fffcf2"}
+            castShadow
+            shadow-mapSize={[2048, 2048]}
+            shadow-camera-near={10}
+            shadow-camera-far={240}
+            shadow-camera-left={-85}
+            shadow-camera-right={85}
+            shadow-camera-top={85}
+            shadow-camera-bottom={-85}
+            shadow-bias={-0.0003}
+            shadow-normalBias={0.02}
+          />
+          <directionalLight
+            position={[45, 30, -35]}
+            intensity={studio?.mode === "sun" ? 0 : display.dark ? 0.35 : 0.55}
+            color="#c2d5e5"
+          />
+          <CampusTextureProvider>
+            <Ground />
+            <Roads layer={layer} />
+            <CampusStreetscape dark={display.dark} />
+            <WalkRouteLine route={walkRoute} />
+            {(layer === "infrastructure" || layer === "green") && (
+              <InfrastructurePins onSelectAsset={onSelectAsset} />
+            )}
+            {data.buildings.map((p) => (
+              <Footprint
+                metric={heat?.byId.get(p.id)}
+                key={p.osm_id}
+                p={p}
+                selected={selected}
+                onSelect={onSelect}
+                green={layer === "green"}
+                isHeatmap={layer === "heatmap"}
+                scenarioReduction={scenarioReduction}
+                reportsForZone={reportsByZone.get(p.id) || []}
+                onReport={onReport}
+              />
+            ))}
+            <ArchitecturalFacades
+              exclude={studio?.mode === "cutaway" ? selected : undefined}
+            />
+            {studio?.mode !== "cutaway" && <LandmarkDetails />}
+            {studio?.mode !== "cutaway" && <MappedEntrances />}
+            <SurfacePicker />
+            <ProposalObjects />
+            <MeasurementObjects />
+            <ExactReportPins reports={reports} onReport={onReport} />
+            {studio?.mode === "edit" && studio.compare && <ComparisonRender />}
+            {studio?.mode === "sun" && <SunLight />}
+          </CampusTextureProvider>
+          {studio?.mode === "walk" ? (
+            <WalkCamera selected={selected} />
+          ) : (
+            <Camera command={command} />
+          )}
+        </>
       )}
     </Canvas>
   );

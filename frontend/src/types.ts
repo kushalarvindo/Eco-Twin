@@ -38,6 +38,7 @@ export type Report = {
   location_public?: boolean;
   repair_image?: string | null;
   confirmation?: string;
+  confirmation_note?: string;
   id: number;
   title: string;
   category: string;

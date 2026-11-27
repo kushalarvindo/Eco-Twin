@@ -100,14 +100,19 @@ function Bars({
                       –
                     </text>
                   ) : (
-                    <rect
-                      key={j}
-                      className={"series-" + j}
-                      x={x - 9 + j * 10}
-                      y={100 - (v / max) * 85}
-                      width={9}
-                      height={v === 0 ? 1 : (v / max) * 85}
-                    />
+                    (() => {
+                      const barH = v === 0 ? 1 : Math.max(2, (v / max) * 85);
+                      return (
+                        <rect
+                          key={j}
+                          className={"series-" + j}
+                          x={x - 9 + j * 10}
+                          y={100 - barH}
+                          width={9}
+                          height={barH}
+                        />
+                      );
+                    })()
                   ),
                 )}
                 {(i === 0 ||

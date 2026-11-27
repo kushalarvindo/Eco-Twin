@@ -308,13 +308,22 @@ export function getOfflineReports(): OfflineReport[] {
   }
 }
 
-export function saveOfflineReport(report: OfflineReport) {
+function notifyOfflineReportsChange() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("ecotwin:offline-reports"));
+  }
+}
+
+export function saveOfflineReport(report: OfflineReport): boolean {
   try {
     const list = getOfflineReports();
     list.unshift(report);
     localStorage.setItem(OFFLINE_KEY, JSON.stringify(list));
+    notifyOfflineReportsChange();
+    return true;
   } catch (e) {
     console.error("Could not save offline report", e);
+    return false;
   }
 }
 
@@ -322,6 +331,7 @@ export function removeOfflineReport(id: string) {
   try {
     const list = getOfflineReports().filter((r) => r.id !== id);
     localStorage.setItem(OFFLINE_KEY, JSON.stringify(list));
+    notifyOfflineReportsChange();
   } catch (e) {
     console.error("Could not remove offline report", e);
   }
@@ -330,6 +340,7 @@ export function removeOfflineReport(id: string) {
 export function clearOfflineReports() {
   try {
     localStorage.removeItem(OFFLINE_KEY);
+    notifyOfflineReportsChange();
   } catch (e) {
     console.error("Could not clear offline reports", e);
   }

@@ -703,3 +703,4 @@
 :root:is([data-accent="ocean"],[data-accent="clay"]) .brand-dot { color:var(--green); }
 :root:is([data-accent="ocean"],[data-accent="clay"]) .debug-hover-btn { background:var(--surface); color:var(--text); border-color:var(--border); }
 :root:is([data-accent="ocean"],[data-accent="clay"]) .debug-hover-btn .debug-icon { color:var(--green); }
+[data-theme="dark"] .danger-text { color: #f3a195; }

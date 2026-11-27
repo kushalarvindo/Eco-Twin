@@ -347,8 +347,9 @@ export default function App() {
   }, [load]);
   const selectZone = (id: string) =>
     setParams((p) => {
-      p.set("zone", id);
-      return p;
+      const next = new URLSearchParams(p);
+      next.set("zone", id);
+      return next;
     });
   function needUser(action: () => void) {
     if (!user) {
@@ -376,7 +377,12 @@ export default function App() {
       notify((e as Error).message);
     }
   }
-  const reportAction = () => needUser(() => setModal("report"));
+  const reportAction = () => {
+    setMapPin(null);
+    setPrefillReport(null);
+    needUser(() => setModal("report"));
+  };
+  const pinReportAction = () => needUser(() => setModal("report"));
   const openReport = (r: Report) => {
     setActiveReport(r);
     setModal("detail");
@@ -564,7 +570,7 @@ export default function App() {
                           ),
                       )[0];
                       selectZone(nearest.id);
-                      reportAction();
+                      pinReportAction();
                     }}
                   />
                 }
@@ -578,6 +584,7 @@ export default function App() {
                     onCreate={reportAction}
                     onDetail={openReport}
                     onRefresh={refresh}
+                    notify={notify}
                   />
                 }
               />
@@ -716,7 +723,10 @@ export default function App() {
       )}
       {modal === "auth" && (
         <AuthModal
-          onClose={close}
+          onClose={() => {
+            setMapPin(null);
+            close();
+          }}
           onDone={async () => {
             await refresh();
             close();
@@ -730,6 +740,7 @@ export default function App() {
           selected={selected}
           pin={mapPin}
           prefill={prefillReport}
+          notify={notify}
           onClose={() => {
             setPrefillReport(null);
             setMapPin(null);
@@ -738,7 +749,7 @@ export default function App() {
           onDone={async () => {
             setPrefillReport(null);
             setMapPin(null);
-            await refresh();
+            if (!sampleState().active) await refresh();
             close();
             navigate("/reports");
             notify("Report submitted. You can follow its review here.");
@@ -751,7 +762,7 @@ export default function App() {
           user={user}
           onClose={close}
           onDone={async () => {
-            await refresh();
+            if (!sampleState().active) await refresh();
             close();
             notify("Report updated.");
           }}
@@ -814,14 +825,16 @@ export default function App() {
             m north to south, measured between the outermost mapped points.
           </p>
           <p className="muted">
-            The geographic view contains 55 building footprints, 143 road/path
-            features, 11 open/green polygons and 4 mapped tree points, filtered
-            within the community-mapped campus boundary. No complete tree
-            inventory is implied. Building levels are used where mapped, with an
-            assumed 3.2 m per level; untagged buildings use an assumed 9.6 m.
-            North is −Z. The historical view separately reconstructs all 28
-            event-map references. Neither is a surveyed, current architectural
-            replica.
+            The geographic view contains {geographic.buildings.length} building
+            footprints, {geographic.roads.length} road/path features,{" "}
+            {geographic.green.length} open/green polygons and{" "}
+            {geographic.trees.length} mapped tree points, filtered within the
+            community-mapped campus boundary. No complete tree inventory is
+            implied. Building levels are used where mapped, with an assumed 3.2
+            m per level; untagged buildings use an assumed 9.6 m (4.2 m for open
+            roof canopies). North is −Z. The historical view separately
+            reconstructs all 28 event-map references. Neither is a surveyed,
+            current architectural replica.
           </p>
           <a
             className="text-button"
@@ -1031,10 +1044,16 @@ function ExplorerContent({
     [layer, history, reportLayer, activeReportCounts],
   );
   const [avoidSteps, setAvoidSteps] = useState(false);
+  const activeWalkTarget = walkTarget === selected ? "" : walkTarget;
+  useEffect(() => {
+    if (walkTarget === selected) setWalkTarget("");
+  }, [selected, walkTarget]);
   const walkRoute = useMemo(
     () =>
-      walkTarget ? calculateWalkRoute(selected, walkTarget, avoidSteps) : null,
-    [selected, walkTarget, avoidSteps],
+      activeWalkTarget
+        ? calculateWalkRoute(selected, activeWalkTarget, avoidSteps)
+        : null,
+    [selected, activeWalkTarget, avoidSteps],
   );
   const fallback =
     source === "geographic" ? (
@@ -1067,7 +1086,9 @@ function ExplorerContent({
               <h2>
                 <span className="green-dot" /> Campus map
               </h2>
-              <span className="muted small-text">55 mapped buildings</span>
+              <span className="muted small-text">
+                {geographic.buildings.length} mapped buildings
+              </span>
             </div>
             <div className="segmented" aria-label="Campus view">
               <button
@@ -1126,6 +1147,16 @@ function ExplorerContent({
                   aria-label="Find a campus location"
                 />
                 {query && (
+                  <button
+                    type="button"
+                    className="scene-search-clear"
+                    aria-label="Clear search"
+                    onClick={() => setQuery("")}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+                {query && (
                   <div className="search-results">
                     {zones
                       .filter((z) =>
@@ -1168,6 +1199,7 @@ function ExplorerContent({
                           zoom: vp.zoom,
                           tick: command.tick + 1,
                         });
+                        e.currentTarget.value = "";
                       }
                     }}
                   >
@@ -1413,7 +1445,7 @@ function ExplorerContent({
                 {heat.byId.get(selected)?.name ?? "Outside mapped footprints"}{" "}
                 {heat.byId.get(selected)?.label}
               </p>
-              {heat.rows[0].value > 0 && (
+              {heat.rows[0]?.value > 0 && (
                 <div>
                   <strong>Highest values</strong>
                   <div className="zone-tabs">
@@ -1540,7 +1572,10 @@ function ExplorerContent({
                 (p) => p.id === selected,
               );
               if (!building) return null;
-              const area = footprintArea(building.points);
+              const area = footprintArea(
+                building.points,
+                (building as { holes?: number[][][] }).holes,
+              );
               return (
                 <section
                   className="mapped-dimensions"
@@ -1636,14 +1671,22 @@ function ExplorerContent({
                 <label className="walk-select-label">
                   <span className="muted small-text">Destination</span>
                   <select
-                    value={walkTarget}
+                    value={activeWalkTarget}
                     onChange={(e) => setWalkTarget(e.target.value)}
                     aria-label="Walk destination"
                   >
                     <option value="">Select campus destination…</option>
-                    {geographic.buildings
+                    {[...geographic.buildings]
                       .filter(
-                        (b) => b.id !== selected && !b.id.startsWith("osm-"),
+                        (b) =>
+                          b.id !== selected &&
+                          !b.name.startsWith("Campus building"),
+                      )
+                      .sort(
+                        (a, b) =>
+                          Number(a.id.startsWith("osm-")) -
+                            Number(b.id.startsWith("osm-")) ||
+                          a.name.localeCompare(b.name),
                       )
                       .map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1660,7 +1703,7 @@ function ExplorerContent({
                   />
                   Avoid mapped steps
                 </label>
-                {walkTarget && !walkRoute && (
+                {activeWalkTarget && !walkRoute && (
                   <p role="status">
                     No connected route found in the available map. Try another
                     destination or include mapped steps.
@@ -2394,32 +2437,54 @@ function GeographicMap({
           />
         );
       })}
-      {geographic.buildings.map((b) => (
-        <polygon
-          key={b.osm_id}
-          points={b.points.map((p) => p.join(",")).join(" ")}
-          fill={
-            heat?.byId.get(b.id)?.color ??
-            (selected === b.id ? "#7d9d69" : "#bfcab4")
-          }
-          stroke={selected === b.id ? "#355d38" : "#a9b59b"}
-          strokeWidth={selected === b.id ? 0.6 : 0.2}
-          onClick={() => onSelect(b.id)}
-          onKeyDown={(e) => {
+      {geographic.buildings.map((b) => {
+        const holes = (b as { holes?: number[][][] }).holes;
+        const fill =
+          heat?.byId.get(b.id)?.color ??
+          (selected === b.id ? "#7d9d69" : "#bfcab4");
+        const stroke = selected === b.id ? "#355d38" : "#a9b59b";
+        const strokeWidth = selected === b.id ? 0.6 : 0.2;
+        const commonProps = {
+          fill,
+          stroke,
+          strokeWidth,
+          onClick: () => onSelect(b.id),
+          onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               onSelect(b.id);
             }
-          }}
-          tabIndex={0}
-          role="button"
-          aria-label={`Select ${b.name}`}
-        >
-          <title>
-            {b.name} {heat?.byId.get(b.id)?.label}
-          </title>
-        </polygon>
-      ))}
+          },
+          tabIndex: 0,
+          role: "button" as const,
+          "aria-label": `Select ${b.name}`,
+        };
+        if (holes?.length) {
+          const d = [b.points, ...holes]
+            .map(
+              (ring) => "M" + ring.map((p) => p.join(",")).join("L") + "Z",
+            )
+            .join(" ");
+          return (
+            <path key={b.osm_id} d={d} fillRule="evenodd" {...commonProps}>
+              <title>
+                {b.name} {heat?.byId.get(b.id)?.label}
+              </title>
+            </path>
+          );
+        }
+        return (
+          <polygon
+            key={b.osm_id}
+            points={b.points.map((p) => p.join(",")).join(" ")}
+            {...commonProps}
+          >
+            <title>
+              {b.name} {heat?.byId.get(b.id)?.label}
+            </title>
+          </polygon>
+        );
+      })}
       {walkRoute && (
         <polyline
           points={walkRoute.points.map((p) => p.join(",")).join(" ")}
@@ -2598,12 +2663,14 @@ function ReportsPage({
   onCreate,
   onDetail,
   onRefresh,
+  notify,
 }: {
   reports: Report[];
   user: User | null;
   onCreate: () => void;
   onDetail: (r: Report) => void;
   onRefresh?: () => Promise<void>;
+  notify?: (s: string) => void;
 }) {
   const [filter, setFilter] = useState("All reports"),
     [query, setQuery] = useState("");
@@ -2613,10 +2680,29 @@ function ReportsPage({
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState("");
 
+  useEffect(() => {
+    const syncQueue = () => setOfflineReports(getOfflineReports());
+    window.addEventListener("ecotwin:offline-reports", syncQueue);
+    window.addEventListener("storage", syncQueue);
+    return () => {
+      window.removeEventListener("ecotwin:offline-reports", syncQueue);
+      window.removeEventListener("storage", syncQueue);
+    };
+  }, []);
+
   async function syncAllOffline() {
     if (!offlineReports.length) return;
+    if (sampleState().active) {
+      setSyncError("Return to campus records before syncing offline reports.");
+      return;
+    }
+    if (!user) {
+      setSyncError("Sign in to sync queued offline reports to campus records.");
+      return;
+    }
     setSyncing(true);
     setSyncError("");
+    let syncedCount = 0;
     try {
       for (const off of [...offlineReports]) {
         const res = await fetch(off.image_data_url);
@@ -2638,12 +2724,19 @@ function ReportsPage({
         form.set("image", file);
         await api("reports/", { method: "POST", body: form });
         removeOfflineReport(off.id);
+        syncedCount++;
       }
       setOfflineReports(getOfflineReports());
       if (onRefresh) await onRefresh();
+      notify?.(
+        `Synced ${syncedCount} offline report${syncedCount === 1 ? "" : "s"} to campus records.`,
+      );
     } catch (err) {
       setSyncError((err as Error).message || "Failed syncing some reports.");
       setOfflineReports(getOfflineReports());
+      if (syncedCount > 0 && onRefresh) {
+        await onRefresh().catch(() => {});
+      }
     } finally {
       setSyncing(false);
     }
@@ -2658,6 +2751,28 @@ function ReportsPage({
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  function exportVisibleCsv() {
+    const csvCell = (val: unknown) => {
+      const s = String(val ?? "").replace(/\r?\n/g, " ");
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const headers = ["ID", "Date", "Location", "Category", "Status", "Assignee", "Title"];
+    const rows = filtered.map((r) =>
+      [r.id, r.created_at, r.zone_name, r.category, r.status, r.assignee || "", r.title]
+        .map(csvCell)
+        .join(","),
+    );
+    const blob = new Blob([[headers.join(","), ...rows].join("\n")], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "eco-twin-reports.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <>
       <PageHead
@@ -2700,6 +2815,24 @@ function ReportsPage({
                 Stored in browser storage during campus fieldwork with low
                 connectivity.
               </p>
+              <ul className="small-text" style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+                {offlineReports.map((off) => (
+                  <li key={off.id}>
+                    {off.title}{" "}
+                    <button
+                      type="button"
+                      className="text-button danger-text"
+                      onClick={() => {
+                        removeOfflineReport(off.id);
+                        setOfflineReports(getOfflineReports());
+                        notify?.("Queued offline report discarded.");
+                      }}
+                    >
+                      Discard
+                    </button>
+                  </li>
+                ))}
+              </ul>
               {syncError && <p className="form-error">{syncError}</p>}
             </div>
             <button
@@ -2723,6 +2856,8 @@ function ReportsPage({
               ...(user ? ["My reports"] : []),
               "Pending",
               "Verified",
+              "Assigned",
+              "In Progress",
               "Resolved",
             ].map((t) => (
               <button
@@ -2734,15 +2869,25 @@ function ReportsPage({
               </button>
             ))}
           </div>
-          <label className="search-input">
-            <Search size={16} />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search reports…"
-              aria-label="Search reports"
-            />
-          </label>
+          <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            <label className="search-input">
+              <Search size={16} />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search reports…"
+                aria-label="Search reports"
+              />
+            </label>
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={exportVisibleCsv}
+              disabled={filtered.length === 0}
+            >
+              <Download size={15} /> Export CSV
+            </button>
+          </div>
         </div>
         {filtered.length ? (
           <div className="report-list">
@@ -2966,6 +3111,7 @@ function AuthModal({
         method: "POST",
         body: json(data),
       });
+      if (sampleState().active) setSample({ active: false });
       await onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -3060,6 +3206,7 @@ function ReportModal({
   zones,
   selected,
   prefill,
+  notify,
   onClose,
   onDone,
 }: {
@@ -3072,9 +3219,11 @@ function ReportModal({
     description: string;
     zone: string;
   } | null;
+  notify?: (s: string) => void;
   onClose: () => void;
   onDone: () => Promise<void>;
 }) {
+  const sample = useSample();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [gps, setGps] = useState<{ latitude: number; longitude: number } | null>(
@@ -3123,7 +3272,7 @@ function ReportModal({
     ) as HTMLInputElement;
     let file = fileInput?.files?.[0];
 
-    if (sampleState().active) {
+    if (sample.active) {
       addSampleReport({
         coordinates: gps,
         location_public: form.get("location_public") === "on",
@@ -3156,15 +3305,45 @@ function ReportModal({
       setBusy(false);
       return;
     }
-    const saveOffline = () => {
+    const readAsDataUrl = (blobFile: File) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read photograph."));
+        reader.readAsDataURL(blobFile);
+      });
+    const compactOfflineImage = async (blobFile: File) => {
+      if (blobFile.size <= 900_000) return readAsDataUrl(blobFile);
+      try {
+        const objectUrl = URL.createObjectURL(blobFile);
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Decode failed"));
+          el.src = objectUrl;
+        });
+        URL.revokeObjectURL(objectUrl);
+        const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return readAsDataUrl(blobFile);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.8);
+      } catch {
+        return readAsDataUrl(blobFile);
+      }
+    };
+    const saveOffline = async () => {
       if (!file) {
         setError("A photograph is required to save an offline report.");
         setBusy(false);
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => {
-        saveOfflineReport({
+      try {
+        const dataUrl = await compactOfflineImage(file);
+        const stored = saveOfflineReport({
           id: "offline-" + Date.now(),
           title: String(form.get("title") || ""),
           category: String(form.get("category") || "Waste"),
@@ -3172,27 +3351,32 @@ function ReportModal({
           zone: String(form.get("zone") || selected),
           latitude: gps ? gps.latitude : null,
           longitude: gps ? gps.longitude : null,
-          image_data_url: String(reader.result || ""),
+          image_data_url: dataUrl,
           map_pin: pinActive && !!gps,
           location_public: form.get("location_public") === "on",
           image_name: file.name,
           created_at: new Date().toISOString(),
         });
         setBusy(false);
+        if (!stored) {
+          setError(
+            "Browser offline storage is full. Use a smaller photograph or discard queued offline reports first.",
+          );
+          return;
+        }
         onClose();
-        alert(
-          "Network connection unavailable. Your report was saved locally and can be synced from the Issue Reports page when you reconnect.",
-        );
-      };
-      reader.onerror = () => {
+        const offlineMsg =
+          "Network connection unavailable. Your report was saved locally and can be synced from the Issue Reports page when you reconnect.";
+        if (notify) notify(offlineMsg);
+        else alert(offlineMsg);
+      } catch {
         setError("Could not read photograph for offline storage.");
         setBusy(false);
-      };
-      reader.readAsDataURL(file);
+      }
     };
 
     if (!navigator.onLine) {
-      saveOffline();
+      await saveOffline();
       return;
     }
 
@@ -3207,7 +3391,7 @@ function ReportModal({
         msg.includes("NetworkError") ||
         msg.includes("Load failed")
       ) {
-        saveOffline();
+        await saveOffline();
       } else {
         setError(msg);
         setBusy(false);
@@ -3364,7 +3548,7 @@ function ReportModal({
             name="image"
             type="file"
             accept="image/jpeg,image/png"
-            required={!sampleState().active}
+            required={!sample.active}
             onChange={(e) => {
               if (urlRef.current) URL.revokeObjectURL(urlRef.current);
               const f = e.target.files?.[0];
@@ -3464,25 +3648,27 @@ function ReportModalDetail({
           body: form,
         });
       }
-      r.status = String(data.status);
-      if (data.assignee) r.assignee = String(data.assignee);
-      r.history.push({
+      const updated = structuredClone(r);
+      updated.status = String(data.status);
+      if (data.assignee) updated.assignee = String(data.assignee);
+      updated.history.push({
         status: String(data.status),
         note: String(data.note || "Status updated by moderator."),
         created_at: new Date().toISOString(),
       });
-      if (isDemo || r.id >= 900) updateSampleReport(r);
+      if (isDemo || updated.id >= 900) updateSampleReport(updated);
       await onDone();
     } catch (e) {
       if (isDemo || r.id >= 900 || sampleState().active) {
-        r.status = String(data.status);
-        if (data.assignee) r.assignee = String(data.assignee);
-        r.history.push({
+        const updated = structuredClone(r);
+        updated.status = String(data.status);
+        if (data.assignee) updated.assignee = String(data.assignee);
+        updated.history.push({
           status: String(data.status),
           note: String(data.note || "Status updated by moderator."),
           created_at: new Date().toISOString(),
         });
-        updateSampleReport(r);
+        updateSampleReport(updated);
         await onDone();
       } else {
         setError((e as Error).message);
@@ -3910,12 +4096,15 @@ function SimulationPage({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [scope, setScope] = useState<"single" | "campus">("single");
+  const [template, setTemplate] = useState("");
   const [removeId, setRemoveId] = useState<number | null>(null);
   const academicBlocks = useMemo(() => {
     const blocks = geographic.buildings
       .filter((b) => !b.id.startsWith("osm-"))
       .map((b) => {
-        const area = Math.round(footprintArea(b.points));
+        const area = Math.round(
+          footprintArea(b.points, (b as { holes?: number[][][] }).holes),
+        );
         return { id: b.id, name: b.name, area };
       });
     const totalArea = blocks.reduce((acc, b) => acc + b.area, 0);
@@ -3932,7 +4121,10 @@ function SimulationPage({
         : kind === "water"
           ? "L/day"
           : "kg CO2e/day";
-  const dirty = () => setResult(null);
+  const dirty = () => {
+    setResult(null);
+    setTemplate("");
+  };
   async function run(save = false) {
     if (save && !user) {
       onAuth();
@@ -3958,7 +4150,7 @@ function SimulationPage({
   }
   function exportScenario(s: Saved) {
     const dataToExport =
-      scope === "campus" && result
+      scope === "campus"
         ? {
             ...s,
             scope: "campus",
@@ -3967,9 +4159,9 @@ function SimulationPage({
               name: b.name,
               area_m2: b.area,
               area_share_percent: Math.round(b.share * 1000) / 10,
-              baseline_share: Math.round(result.baseline * b.share * 10) / 10,
-              savings_share: Math.round(result.saved * b.share * 10) / 10,
-              unit: result.unit,
+              baseline_share: Math.round(s.result.baseline * b.share * 10) / 10,
+              savings_share: Math.round(s.result.saved * b.share * 10) / 10,
+              unit: s.result.unit,
             })),
           }
         : s;
@@ -4142,8 +4334,9 @@ function SimulationPage({
             <label>
               Scenario template
               <select
-                defaultValue=""
+                value={template}
                 onChange={(e) => {
+                  const chosen = e.target.value;
                   const presets: Record<
                     string,
                     [string, string, string, string]
@@ -4183,13 +4376,17 @@ function SimulationPage({
                       "Canopy expansion & green sinks",
                     ],
                   };
-                  const p = presets[e.target.value];
-                  if (!p) return;
+                  const p = presets[chosen];
+                  if (!p) {
+                    setTemplate("");
+                    return;
+                  }
                   setKind(p[0]);
                   setBaseline(p[1]);
                   setReduction(p[2]);
                   setTitle(p[3]);
-                  dirty();
+                  setResult(null);
+                  setTemplate(chosen);
                 }}
               >
                 <option value="">Custom inputs</option>
@@ -4495,8 +4692,10 @@ function SimulationPage({
                       setKind(s.kind);
                       setBaseline(String(s.result.baseline));
                       setReduction(String(s.result.percent ?? 0));
-                      setTitle(`${s.title} — variant`);
-                      setResult(null);
+                      setTitle(
+                        `${s.title.replace(/ — variant$/, "").slice(0, 108)} — variant`,
+                      );
+                      dirty();
                       notify(
                         "Scenario copied into the editor. Change the inputs and save a new version.",
                       );

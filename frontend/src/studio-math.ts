@@ -53,26 +53,98 @@ function distanceToEdge(p: number[], a: number[], b: number[]) {
 export function walkable(x: number, z: number) {
   const point = [x, z];
   if (!inside(point, campus.boundary)) return false;
-  return !campus.buildings.some(
-    (b) =>
-      inside(point, b.points) ||
-      b.points.some(
-        (a, i) =>
-          distanceToEdge(point, a, b.points[(i + 1) % b.points.length]) < 0.12,
+  return !campus.buildings.some((b) => {
+    if (b.tags.building === "roof") return false;
+    const holes = (b as { holes?: number[][][] }).holes ?? [];
+    const inExterior = inside(point, b.points);
+    const inHole = holes.some((h) => inside(point, h));
+    if (inExterior && !inHole) return true;
+    const nearOuter = b.points.some(
+      (a, i) =>
+        distanceToEdge(point, a, b.points[(i + 1) % b.points.length]) < 0.12,
+    );
+    const nearInner = holes.some((h) =>
+      h.some(
+        (a, i) => distanceToEdge(point, a, h[(i + 1) % h.length]) < 0.12,
       ),
-  );
+    );
+    return nearOuter || nearInner;
+  });
 }
+type EntranceMeta = {
+  id: string;
+  kind: string;
+  building_id: string;
+  point: [number, number];
+  angle: number;
+};
+
+function buildingEntrances(id: string): EntranceMeta[] {
+  const list =
+    (campus as unknown as { entrances?: EntranceMeta[] }).entrances ?? [];
+  return list
+    .filter((e) => e.building_id === id)
+    .sort((a, b) => (a.kind === "main" ? -1 : b.kind === "main" ? 1 : 0));
+}
+
+function distToRing(x: number, z: number, pts: number[][]): number {
+  let minD = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i],
+      b = pts[(i + 1) % pts.length];
+    const vx = b[0] - a[0],
+      vz = b[1] - a[1],
+      len2 = vx * vx + vz * vz || 1;
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / len2),
+    );
+    minD = Math.min(
+      minD,
+      Math.hypot(x - (a[0] + t * vx), z - (a[1] + t * vz)),
+    );
+  }
+  return minD;
+}
+
 export function walkStart(id: string): MapPoint {
   const b = campus.buildings.find((b) => b.id === id) ?? campus.buildings[0];
+  for (const ent of buildingEntrances(b.id)) {
+    const nx = Math.sin(ent.angle),
+      nz = Math.cos(ent.angle);
+    for (const dist of [1.85, 1.45, 1.15, 0.85]) {
+      const cx = ent.point[0] + nx * dist,
+        cz = ent.point[1] + nz * dist;
+      if (walkable(cx, cz) && distToRing(cx, cz, b.points) >= 0.6) {
+        return [cx, 1.7 / 6, cz];
+      }
+    }
+  }
   const options = campus.roads
     .flatMap((r) => r.points)
     .filter(([x, z]) => walkable(x, z));
-  const p = options.sort(
+  const clear = options.filter(
+    ([x, z]) => distToRing(x, z, b.points) >= 0.45,
+  );
+  const pool = clear.length ? clear : options;
+  const p = [...pool].sort(
     (a, c) =>
       Math.hypot(a[0] - b.centroid[0], a[1] - b.centroid[1]) -
       Math.hypot(c[0] - b.centroid[0], c[1] - b.centroid[1]),
   )[0];
   return p ? [p[0], 1.7 / 6, p[1]] : [0, 1.7 / 6, 0];
+}
+
+export function walkYaw(id: string, fromPoint?: MapPoint): number {
+  const b = campus.buildings.find((b) => b.id === id) ?? campus.buildings[0];
+  const from = fromPoint ?? walkStart(b.id);
+  const ent = buildingEntrances(b.id)[0];
+  const nearEnt =
+    ent && Math.hypot(ent.point[0] - from[0], ent.point[1] - from[2]) < 2.5
+      ? ent.point
+      : null;
+  const target = nearEnt ?? b.centroid;
+  return Math.atan2(-(target[0] - from[0]), -(target[1] - from[2]));
 }
 export function polygonArea(points: MapPoint[]) {
   return (

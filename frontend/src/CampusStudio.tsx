@@ -15,6 +15,7 @@ import {
   sunPosition,
   validProposal,
   walkStart,
+  walkYaw,
 } from "./studio-math";
 import campus from "./campus-geographic.json";
 import photos from "./photo-credits.json";
@@ -65,12 +66,20 @@ function useStudioState() {
     [areaMode, setAreaMode] = useState(false),
     [floor, setFloor] = useState(1),
     [notice, setNotice] = useState("");
-  const [position, setPosition] = useState<MapPoint>(walkStart("cse")),
-    [yaw, setYaw] = useState(0);
+  const [position, setPosition] = useState<MapPoint>(() => walkStart("cse")),
+    [yaw, setYaw] = useState(() => walkYaw("cse"));
   const keys = useRef(new Set<string>());
-  const [panoramas, setPanoramas] = useState<Panorama[]>([]),
-    [panorama, setPanorama] = useState(""),
-    [panoFov, setPanoFov] = useState(75);
+  const [panoramas, setPanoramas] = useState<Panorama[]>(() => [
+      {
+        id: "rvce-stitched",
+        name: "RVCE Campus Panoramic Composite (Stitched)",
+        zone: "admin",
+        url: "/campus/rvce-panorama-stitched.jpg",
+        links: [],
+      },
+    ]),
+    [panorama, setPanorama] = useState("rvce-stitched"),
+    [panoFov, setPanoFov] = useState(72);
   const look = useRef({ yaw: 0, pitch: 0 });
   useEffect(() => {
     try {
@@ -134,6 +143,38 @@ export const useStudio = () => useContext(Context);
 export function StudioProvider({ children }: { children: ReactNode }) {
   const state = useStudioState();
   return <Context.Provider value={state}>{children}</Context.Provider>;
+}
+
+function CoordInput({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (next: number) => void;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+  return (
+    <input
+      type="number"
+      step=".5"
+      value={focused ? draft : String(value)}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onBlur={() => setFocused(false)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (e.target.value.trim() === "") return;
+        const n = Number(e.target.value);
+        if (Number.isFinite(n)) onCommit(n);
+      }}
+    />
+  );
 }
 
 export function StudioToolbar({
@@ -275,6 +316,7 @@ export function StudioToolbar({
         throw new Error("This proposal contains invalid objects or positions.");
       s.setObjects(data.objects);
       s.setName(data.name);
+      s.setChosen("");
       setImportError("");
     } catch (e) {
       setImportError((e as Error).message);
@@ -299,8 +341,9 @@ export function StudioToolbar({
             s.setNotice("");
             s.keys.current.clear();
             if (e.target.value === "walk") {
-              s.setPosition(walkStart(selected));
-              s.setYaw(0);
+              const start = walkStart(selected);
+              s.setPosition(start);
+              s.setYaw(walkYaw(selected, start));
             }
           }}
         >
@@ -316,7 +359,7 @@ export function StudioToolbar({
       </label>
       {s.mode === "walk" && (
         <>
-          <p>WASD to move. Drag to look. Esc to exit.</p>
+          <p>WASD to move (hold Shift to jog). Drag to look. Esc to exit.</p>
           <div className="walk-buttons" aria-label="Walking controls">
             {[
               ["w", "Forward"],
@@ -401,7 +444,11 @@ export function StudioToolbar({
               <input
                 type="file"
                 accept=".json,application/json"
-                onChange={(e) => upload(e.target.files?.[0])}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.currentTarget.value = "";
+                  upload(file);
+                }}
               />
             </label>
             {importError && <p role="alert">{importError}</p>}
@@ -445,26 +492,22 @@ export function StudioToolbar({
                   {[0, 2].map((axis) => (
                     <label key={axis}>
                       {axis === 0 ? "East position" : "South position"} (m)
-                      <input
-                        type="number"
-                        step=".5"
+                      <CoordInput
                         value={Math.round(activeObject.point[axis] * 60) / 10}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          if (Number.isFinite(n))
-                            s.setObjects((items) =>
-                              items.map((o) =>
-                                o.id === s.chosen
-                                  ? {
-                                      ...o,
-                                      point: o.point.map((v, i) =>
-                                        i === axis ? n / 6 : v,
-                                      ) as MapPoint,
-                                    }
-                                  : o,
-                              ),
-                            );
-                        }}
+                        onCommit={(n) =>
+                          s.setObjects((items) =>
+                            items.map((o) =>
+                              o.id === s.chosen
+                                ? {
+                                    ...o,
+                                    point: o.point.map((v, i) =>
+                                      i === axis ? n / 6 : v,
+                                    ) as MapPoint,
+                                  }
+                                : o,
+                            ),
+                          )
+                        }
                       />
                     </label>
                   ))}
@@ -488,11 +531,12 @@ export function StudioToolbar({
                   </label>
                 </div>
                 <button
-                  onClick={() =>
+                  onClick={() => {
                     s.setObjects((items) =>
                       items.filter((o) => o.id !== s.chosen),
-                    )
-                  }
+                    );
+                    s.setChosen("");
+                  }}
                 >
                   Remove selected object
                 </button>
@@ -519,7 +563,14 @@ export function StudioToolbar({
                 min="2000-01-01"
                 max="2100-12-31"
                 onChange={(e) => {
-                  if (e.target.value) s.setDate(e.target.value);
+                  const val = e.target.value;
+                  if (
+                    e.target.validity.valid &&
+                    /^\d{4}-\d{2}-\d{2}$/.test(val) &&
+                    val >= "2000-01-01" &&
+                    val <= "2100-12-31"
+                  )
+                    s.setDate(val);
                 }}
               />
             </label>
@@ -592,40 +643,46 @@ export function StudioToolbar({
           <button onClick={() => s.setPoints([])}>Clear measurement</button>
         </>
       )}
-      {s.mode === "cutaway" && building && (
-        <>
-          <label>
-            Visible floor level
-            <input
-              type="range"
-              min="1"
-              max={Math.max(1, Math.ceil((building.height_m - 0.01) / 3.2))}
-              value={Math.min(
-                s.floor,
-                Math.max(1, Math.ceil((building.height_m - 0.01) / 3.2)),
-              )}
-              onChange={(e) => s.setFloor(Number(e.target.value))}
-            />
-          </label>
-          <p>
-            Level {s.floor} · {building.name} · Estimated floors
-          </p>
-          <details>
-            <summary>Floor details</summary>
-            <p>
-              Floors use an assumed 3.2 m spacing. Verified plans are needed for
-              rooms and stairs.
-            </p>
-            <a
-              href="https://naac.rvce.edu.in/sites/default/files/2024-05/4-1-1-infrastructure-yoga-newconstructions.pdf"
-              target="_blank"
-              rel="noreferrer"
-            >
-              RVCE infrastructure reference
-            </a>
-          </details>
-        </>
-      )}
+      {s.mode === "cutaway" &&
+        building &&
+        (() => {
+          const maxFloors = Math.max(
+            1,
+            Math.ceil((building.height_m - 0.01) / 3.2),
+          );
+          const activeFloor = Math.min(s.floor, maxFloors);
+          return (
+            <>
+              <label>
+                Visible floor level
+                <input
+                  type="range"
+                  min="1"
+                  max={maxFloors}
+                  value={activeFloor}
+                  onChange={(e) => s.setFloor(Number(e.target.value))}
+                />
+              </label>
+              <p>
+                Level {activeFloor} · {building.name} · Estimated floors
+              </p>
+              <details>
+                <summary>Floor details</summary>
+                <p>
+                  Floors use an assumed 3.2 m spacing. Verified plans are
+                  needed for rooms and stairs.
+                </p>
+                <a
+                  href="https://naac.rvce.edu.in/sites/default/files/2024-05/4-1-1-infrastructure-yoga-newconstructions.pdf"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  RVCE infrastructure reference
+                </a>
+              </details>
+            </>
+          );
+        })()}
       {s.mode === "panorama" && (
         <>
           <p>Open Street View or load a 2:1 panorama.</p>
@@ -641,7 +698,11 @@ export function StudioToolbar({
             <input
               type="file"
               accept="image/jpeg,image/png"
-              onChange={(e) => panoramaUpload(e.target.files?.[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.currentTarget.value = "";
+                panoramaUpload(file);
+              }}
             />
           </label>
           {s.panoramas.length > 0 && (
@@ -727,7 +788,12 @@ export function CampusPhotos({
   const records = photos.map((p) => ({
     ...p,
     src: "src" in p ? String(p.src) : "/campus/admin.jpg",
-    zone: p.key === "sir-m-v-hostel" ? "osm-133117221" : p.key,
+    zone:
+      p.key === "sir-m-v-hostel"
+        ? "osm-133117221"
+        : p.key === "mechanical"
+          ? "osm-133053079"
+          : p.key,
   }));
   const [chosen, setChosen] = useState("");
   useEffect(() => setChosen(""), [selected]);
@@ -756,7 +822,9 @@ export function CampusPhotos({
                   ? "RVCE Administrative Block"
                   : p.key === "mechanical"
                     ? "RVCE campus near Mechanical Engineering"
-                    : "RVCE Sir M V Hostel"
+                    : p.key === "rvce-panorama-stitched"
+                      ? "Stitched 360 degree panoramic view of RVCE blocks"
+                      : "RVCE Sir M V Hostel"
               }
             />
             <span>
@@ -764,7 +832,9 @@ export function CampusPhotos({
                 ? "Administrative Block"
                 : p.key === "mechanical"
                   ? "Near Mechanical Engineering"
-                  : "Sir M V Hostel"}{" "}
+                  : p.key === "rvce-panorama-stitched"
+                    ? "360° Stitched Panorama"
+                    : "Sir M V Hostel"}{" "}
               · {p.year}
             </span>
           </button>
@@ -780,7 +850,9 @@ export function CampusPhotos({
                 ? "RVCE Administrative Block in 2009"
                 : current.key === "mechanical"
                   ? "Campus near the Mechanical Engineering block in 2009"
-                  : "Sir M V Hostel in 2012"
+                  : current.key === "rvce-panorama-stitched"
+                    ? "Stitched 2:1 RVCE campus panorama composite"
+                    : "Sir M V Hostel in 2012"
             }
           />
           <figcaption>
@@ -788,7 +860,9 @@ export function CampusPhotos({
               ? "Administrative Block"
               : current.key === "mechanical"
                 ? "Campus near Mechanical Engineering"
-                : "Sir M V Hostel"}{" "}
+                : current.key === "rvce-panorama-stitched"
+                  ? "Stitched 360° Campus Composite"
+                  : "Sir M V Hostel"}{" "}
             ·
             <a href={current.source_url} target="_blank" rel="noreferrer">
               {current.author}, {current.year}
@@ -843,13 +917,32 @@ export function WalkMiniMap({
           points={campus.boundary.map((p) => p.join(",")).join(" ")}
           fill="#d5dfc4"
         />
-        {campus.buildings.map((b) => (
-          <polygon
-            key={b.id}
-            points={b.points.map((p) => p.join(",")).join(" ")}
-            fill="#68806c"
-          />
-        ))}
+        {campus.buildings.map((b) => {
+          const holes = (b as { holes?: number[][][] }).holes;
+          if (holes?.length) {
+            const pathData = [b.points, ...holes]
+              .map(
+                (ring) =>
+                  "M" + ring.map((p) => p.join(",")).join("L") + "Z",
+              )
+              .join(" ");
+            return (
+              <path
+                key={b.id}
+                d={pathData}
+                fill="#68806c"
+                fillRule="evenodd"
+              />
+            );
+          }
+          return (
+            <polygon
+              key={b.id}
+              points={b.points.map((p) => p.join(",")).join(" ")}
+              fill="#68806c"
+            />
+          );
+        })}
         {route && (
           <polyline
             points={route.points

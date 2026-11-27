@@ -607,6 +607,22 @@ main {
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.scene-search-clear {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.scene-search-clear:hover {
+  color: var(--text);
 }
 .search-results button {
   width: 100%;

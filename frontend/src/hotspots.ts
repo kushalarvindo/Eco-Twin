@@ -11,12 +11,17 @@ export const hotspotModes = {
   solar: "Solar rooftop potential",
 } as const;
 
-export function footprintArea(points: number[][]) {
+function ringArea(points: number[][]) {
   const twiceArea = points.reduce((sum, a, i) => {
     const b = points[(i + 1) % points.length];
     return sum + a[0] * b[1] - b[0] * a[1];
   }, 0);
   return Math.abs(twiceArea) * 18; // Coordinates use six metres per unit.
+}
+
+export function footprintArea(points: number[][], holes?: number[][][]) {
+  const holeArea = holes?.reduce((sum, h) => sum + ringArea(h), 0) ?? 0;
+  return Math.max(0, ringArea(points) - holeArea);
 }
 
 export function hotspotLayer(mode: string, counts: Record<string, number>) {
@@ -50,12 +55,16 @@ export function hotspotLayer(mode: string, counts: Record<string, number>) {
   const unit = area ? "m²" : height ? "m" : solar ? "kWp" : "reports";
   const rows = data.buildings
     .map((b) => {
+      const areaM2 = footprintArea(
+        b.points,
+        (b as { holes?: number[][][] }).holes,
+      );
       const value = area
-        ? footprintArea(b.points)
+        ? areaM2
         : height
           ? b.height_m
           : solar
-            ? Math.round(footprintArea(b.points) * 0.6 * 0.18 * 10) / 10
+            ? Math.round(areaM2 * 0.6 * 0.18 * 10) / 10
             : (counts[b.id] ?? 0);
       const bin = cuts.filter((c) => value >= c).length;
       bins[bin].count++;

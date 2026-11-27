@@ -15,7 +15,10 @@ export function Rainwater({ selected }: { selected: string }) {
   const mm = Number(rain),
     eff = Number(efficiency),
     pct = Number(usable),
-    area = footprintArea(building.points);
+    area = footprintArea(
+      building.points,
+      (building as { holes?: number[][][] }).holes,
+    );
   const valid =
     rain !== "" &&
     efficiency !== "" &&
@@ -319,7 +322,12 @@ export function RepairEvidence({
             : "No repair photograph has been uploaded yet."}
         </p>
       )}
-      {r.confirmation && <p>Reporter response · {r.confirmation}</p>}
+      {r.confirmation && (
+        <p>
+          Reporter response · {r.confirmation}
+          {r.confirmation_note ? ` — ${r.confirmation_note}` : ""}
+        </p>
+      )}
       {r.mine && r.status === "Resolved" && !r.sample && (
         <form onSubmit={confirm} className="form-stack">
           <label>

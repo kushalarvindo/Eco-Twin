@@ -78,6 +78,8 @@ export function DebugMode({
   const fillAllDemoData = () => {
     if (!user) {
       setUser(DEMO_CLIENT_STUDENT);
+    } else if (!debugActive) {
+      setUser(user);
     }
 
     setReports((prev) => {

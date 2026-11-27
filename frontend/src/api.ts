@@ -5,7 +5,12 @@ export async function api<T>(
 ): Promise<T> {
   if (sampleState().active && path.startsWith("simulations/"))
     return sampleSimulation(path, options) as T;
-  if (sampleState().active && options.method && options.method !== "GET")
+  if (
+    sampleState().active &&
+    options.method &&
+    options.method !== "GET" &&
+    !path.startsWith("auth/")
+  )
     throw new Error("Return to campus records to submit this change.");
   const csrf =
     document.cookie

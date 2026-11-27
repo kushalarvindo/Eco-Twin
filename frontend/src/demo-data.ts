@@ -231,7 +231,7 @@ export const DEMO_CLIENT_MODERATOR: User = {
   ],
 };
 
-export const DEMO_REPORTS_50: Report[] = [
+const RAW_DEMO_REPORTS_50: Report[] = [
   {
     id: 901,
     title: "Leaking outdoor water tap near walkway",
@@ -1533,6 +1533,11 @@ export const DEMO_REPORTS_50: Report[] = [
     ],
   },
 ];
+
+export const DEMO_REPORTS_50: Report[] = RAW_DEMO_REPORTS_50.map((r) => ({
+  ...r,
+  sample: true as const,
+}));
 
 export function getDemoReportsBatch(existingReports: Report[], batchSize = 10): Report[] {
   const existingIds = new Set(existingReports.map((r) => r.id));

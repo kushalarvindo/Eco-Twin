@@ -450,6 +450,36 @@
     "note": "Legacy-page claim; operating arrangements may have changed."
   },
   {
+    "fact_id": "F031",
+    "topic": "contact",
+    "field": "public_office_phone",
+    "value": "+91-80-68188100",
+    "unit": null,
+    "source_id": "RVCE-008",
+    "source_url": "https://oldback.rvce.edu.in/?q=contact-us",
+    "source_locator": "Contact Us",
+    "source_period": null,
+    "retrieved_date": "2026-11-04",
+    "evidence_kind": "published_claim_search_indexed",
+    "current_measurement": false,
+    "note": "Institutional office contact; no message/call made."
+  },
+  {
+    "fact_id": "F032",
+    "topic": "contact",
+    "field": "public_office_email",
+    "value": "principal@rvce.edu.in",
+    "unit": null,
+    "source_id": "RVCE-008",
+    "source_url": "https://oldback.rvce.edu.in/?q=contact-us",
+    "source_locator": "Contact Us",
+    "source_period": null,
+    "retrieved_date": "2026-11-04",
+    "evidence_kind": "published_claim_search_indexed",
+    "current_measurement": false,
+    "note": "Public role-based contact; no message sent."
+  },
+  {
     "fact_id": "F033",
     "topic": "campus_archive",
     "field": "Campus grid supply",

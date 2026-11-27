@@ -50,6 +50,9 @@ function BuildingName({
   name: string;
   position: [number, number, number];
 }) {
+  const { accent } = usePreferences();
+  const labelBackground = accent === "ocean" ? "#132a3af0" : accent === "clay" ? "#322119f0" : "#152219f0";
+  const labelBorder = accent === "ocean" ? "#72b8df" : accent === "clay" ? "#dca58a" : "#4d7a55";
   const texture = useMemo(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
@@ -58,13 +61,13 @@ function BuildingName({
     if (ctx.roundRect) {
       ctx.beginPath();
       ctx.roundRect(14, 14, 996, 112, 56);
-      ctx.fillStyle = "#152219f0";
+      ctx.fillStyle = labelBackground;
       ctx.fill();
       ctx.lineWidth = 5;
-      ctx.strokeStyle = "#4d7a55";
+      ctx.strokeStyle = labelBorder;
       ctx.stroke();
     } else {
-      ctx.fillStyle = "#152219f0";
+      ctx.fillStyle = labelBackground;
       ctx.fillRect(14, 14, 996, 112);
     }
     ctx.fillStyle = "#f2f7ef";
@@ -75,7 +78,7 @@ function BuildingName({
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
-  }, [name]);
+  }, [name, labelBackground, labelBorder]);
   useEffect(() => () => texture.dispose(), [texture]);
   return (
     <sprite
@@ -321,7 +324,7 @@ function Footprint({
     >
       {(hover || active) && (
         <BuildingName
-          name={metric ? p.name + " · " + metric.label : p.name}
+          name={metric ? p.name + " · " + metric.label : p.name + " · ≈ " + p.height_m.toFixed(1) + " m"}
           position={[
             p.centroid[0],
             cut ? (level * 3.2) / 6 + 1 : p.height_units + 3,
@@ -679,7 +682,9 @@ function Windows({ exclude }: { exclude?: string }) {
     const obj = new THREE.Object3D();
     for (const p of data.buildings) {
       if (p.tags.building === "construction" || p.id === exclude) continue;
-      const floors = Math.max(1, Math.min(6, Math.round(p.height_m / 3.2)));
+      const mappedLevels = Number(p.tags["building:levels"]);
+      const floors = Math.max(1, Math.min(50, Number.isFinite(mappedLevels) && mappedLevels > 0 ? Math.round(mappedLevels) : Math.round(p.height_m / 3.2)));
+      const floorHeight = p.height_units / floors;
       for (let e = 1; e < p.points.length; e++) {
         const [ax, az] = p.points[e - 1],
           [bx, bz] = p.points[e],
@@ -691,7 +696,7 @@ function Windows({ exclude }: { exclude?: string }) {
         for (let j = 1; j <= count; j++) {
           for (let floor = 0; floor < floors; floor++) {
             const t = j / (count + 1);
-            obj.position.set(ax + dx * t, 0.45 + floor * 0.53, az + dz * t);
+            obj.position.set(ax + dx * t, (floor + 0.55) * floorHeight, az + dz * t);
             obj.rotation.set(0, -Math.atan2(dz, dx), 0);
             obj.updateMatrix();
             transforms.push(obj.matrix.clone());
@@ -907,7 +912,7 @@ function Camera({
       makeDefault
       minZoom={2}
       maxZoom={30}
-      maxPolarAngle={Math.PI / 2.05}
+      maxPolarAngle={Math.PI / 2.5}
       enableDamping={true}
       dampingFactor={0.06}
     />

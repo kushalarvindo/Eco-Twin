@@ -16,7 +16,11 @@ def repair_image(request, pk):
         raise Http404
     if not r.repair_image:
         raise Http404
-    response = FileResponse(r.repair_image.open('rb'), content_type='image/jpeg')
+    try:
+        handle = r.repair_image.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    response = FileResponse(handle, content_type='image/jpeg')
     response['Cache-Control'] = 'private, no-store'
     return response
 
@@ -103,6 +107,12 @@ def survey_image(request, pk):
         s=surveys_visible(request).get(pk=pk)
     except SurveySubmission.DoesNotExist:
         raise Http404
-    response=FileResponse(s.image.open('rb'),content_type='image/jpeg')
+    if not s.image:
+        raise Http404
+    try:
+        handle = s.image.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    response=FileResponse(handle,content_type='image/jpeg')
     response['Cache-Control']='private, no-store'
     return response

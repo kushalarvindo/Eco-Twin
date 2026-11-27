@@ -106,7 +106,15 @@ export function DebugMode({
 
   const switchClient = async (role: "student" | "moderator" | "visitor") => {
     setSample({ active: true, role });
-    notify("Sample client selected. Changes stay in this browser.");
+    notify(
+      `Active persona: ${
+        role === "moderator"
+          ? "Dr. Shashikiran (Faculty Reviewer)"
+          : role === "student"
+            ? "Kushal (Student)"
+            : "Visitor (Public View)"
+      }.`,
+    );
   };
 
   // Injects 10 more reports per click from the 50-report pool

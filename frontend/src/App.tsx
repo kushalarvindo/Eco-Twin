@@ -1101,6 +1101,8 @@ function ExplorerContent({
               </small>
             )}
           </div>
+          <details className="simple-section map-tools">
+            <summary>Explore 3D tools</summary>
           <StudioToolbar
             selected={selected}
             activate={() => {
@@ -1109,6 +1111,7 @@ function ExplorerContent({
             }}
             onPin={onPin}
           />
+          </details>
           <div className="scene-wrap">
             <div className="scene-toolbar">
               <label className="scene-search">
@@ -1550,8 +1553,8 @@ function ExplorerContent({
                       <dd>≈ {Math.round(area).toLocaleString()} m²</dd>
                     </div>
                     <div>
-                      <dt>Height</dt>
-                      <dd>{building.height_m.toFixed(1)} m</dd>
+                      <dt>Estimated height</dt>
+                      <dd>≈ {building.height_m.toFixed(1)} m</dd>
                     </div>
                   </dl>
                   <details className="model-details">
@@ -1733,9 +1736,17 @@ function ExplorerContent({
           </div>
         </section>
       </div>
-      <CampusPhotos selected={selected} onSelect={onSelect} />
+      <details className="simple-section panel">
+        <summary>Campus photos</summary>
+        <CampusPhotos selected={selected} onSelect={onSelect} />
+      </details>
+      <details className="simple-section panel">
+        <summary>Rainwater calculator and field surveys</summary>
       <Rainwater selected={selected} />
       <Surveys zone={selected} zones={zones} />
+      </details>
+      <details className="simple-section panel">
+        <summary>Building report history</summary>
       <HistoryPanel
         page={page}
         onPage={(next) => setReportPage({ scope, page: next })}
@@ -1743,6 +1754,7 @@ function ExplorerContent({
         data={history?.data}
         error={history?.error}
       />
+      </details>
       <div className="section-heading">
         <div>
           <h2>Campus infrastructure</h2>
@@ -3031,19 +3043,13 @@ function AuthModal({
             ? "Already part of the campus? Sign in"
             : "New here? Create an account"}
         </button>
-        <details className="demo-help">
-          <summary>Local demonstration accounts</summary>
-          <p>
-            Member: <code>student</code>
-            <br />
-            Moderator: <code>moderator</code>
-            <br />
-            Password: <code>See .local/demo-password.txt</code>
-          </p>
-          <small>
-            Created only by the local demo seed command. For shared hosting, use
-            real accounts and disable demo seeding.
-          </small>
+        <details className="demo-accounts-box">
+          <summary>Try the demo</summary>
+          <div className="studio-actions">
+            <button type="button" className="button secondary small" onClick={() => { setSample({ active: true, role: "student" }); onClose(); }}>Student demo</button>
+            <button type="button" className="button secondary small" onClick={() => { setSample({ active: true, role: "moderator" }); onClose(); }}>Reviewer demo</button>
+          </div>
+          <p className="small-text">Sample records in this browser. No account required.</p>
         </details>
       </form>
     </Modal>
@@ -3450,7 +3456,7 @@ function ReportModalDetail({
     const data = Object.fromEntries(form);
     setBusy(true);
     setError("");
-    const isDemo = r.sample === true;
+    const isDemo = r.sample === true || r.id >= 900 || sampleState().active;
     try {
       if (!isDemo) {
         await api(`reports/${r.id}/status/`, {
@@ -3465,10 +3471,10 @@ function ReportModalDetail({
         note: String(data.note || "Status updated by moderator."),
         created_at: new Date().toISOString(),
       });
-      if (isDemo) updateSampleReport(r);
+      if (isDemo || r.id >= 900) updateSampleReport(r);
       await onDone();
     } catch (e) {
-      if (isDemo) {
+      if (isDemo || r.id >= 900 || sampleState().active) {
         r.status = String(data.status);
         if (data.assignee) r.assignee = String(data.assignee);
         r.history.push({
@@ -3476,6 +3482,7 @@ function ReportModalDetail({
           note: String(data.note || "Status updated by moderator."),
           created_at: new Date().toISOString(),
         });
+        updateSampleReport(r);
         await onDone();
       } else {
         setError((e as Error).message);

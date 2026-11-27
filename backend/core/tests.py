@@ -80,6 +80,8 @@ class WorkflowTests(TestCase):
         self.assertEqual(self.client.post('/api/reports/',data,format='multipart').status_code,400)
         data['latitude']='12.9';del data['longitude']
         self.assertEqual(self.client.post('/api/reports/',data,format='multipart').status_code,400)
+        del data['latitude'];data['longitude']='77.5'
+        self.assertEqual(self.client.post('/api/reports/',data,format='multipart').status_code,400)
         self.assertEqual(Report.objects.count(),0)
     def test_anonymous_write_denied(self):
         self.client.force_authenticate(None)
@@ -108,7 +110,9 @@ class WorkflowTests(TestCase):
     def test_vote_toggle_and_text_escaping_contract(self):
         res=self.client.post('/api/posts/',{'body':'A test-only reusable bottle suggestion','zone':'cse'},format='json');self.assertEqual(res.status_code,200)
         pk=res.data[0]['id'];url=f'/api/posts/{pk}/vote/'
+        self.assertIsInstance(res.data[0]['created_at'],str)
         self.assertTrue(self.client.post(url,{},format='json').data['voted'])
+        self.assertEqual(self.client.get('/api/posts/').data[0]['votes'],1)
         self.assertFalse(self.client.post(url,{},format='json').data['voted'])
         self.assertEqual(self.client.get('/api/posts/').data[0]['votes'],0)
     def test_auth_csrf_registration_and_role_safety(self):
@@ -161,3 +165,9 @@ class WorkflowTests(TestCase):
         self.client.force_authenticate(None)
         anon_report=next(r for r in self.client.get('/api/reports/').data if r['id']==pk)
         self.assertIsNone(anon_report['coordinates'])
+
+    def test_missing_media_file_returns_404_instead_of_500(self):
+        pk=self.report()
+        r=Report.objects.get(pk=pk)
+        r.image.storage.delete(r.image.name)
+        self.assertEqual(self.client.get(f'/api/reports/{pk}/image/').status_code,404)

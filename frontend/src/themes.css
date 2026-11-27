@@ -44,7 +44,7 @@
     .scene-label,
     .debug-panel
   ) {
-  background: #19251e;
+  background: var(--surface);
   color: var(--text);
   border-color: var(--border);
 }
@@ -79,13 +79,13 @@
     .debug-action-card,
     .report-row-art-fallback
   ) {
-  background: #263927;
-  color: #dae7cb;
-  border-color: #3c5137;
+  background: var(--tint, #263927);
+  color: var(--text);
+  border-color: var(--border);
 }
 [data-theme="dark"] :is(.art-0, .art-1, .art-2, .location-cover) {
-  background: #2b3c2c;
-  color: #b1cc99;
+  background: var(--tint, #2b3c2c);
+  color: var(--green);
 }
 [data-theme="dark"]
   :is(
@@ -161,7 +161,7 @@
     .possibility-card .eyebrow,
     .grow-card p
   ) {
-  color: #b7c6ad;
+  color: var(--muted);
 }
 [data-theme="dark"] .button:not(.secondary) {
   background: var(--green);
@@ -181,10 +181,10 @@
     .search-results button:hover,
     .button.secondary:hover
   ) {
-  background: #304534;
+  background: var(--tint, #304534);
 }
 [data-theme="dark"] .segmented button.active {
-  background: #3e583c;
+  background: var(--tint, #3e583c);
   color: #f0f8e9;
 }
 [data-theme="dark"] .scene-search input {
@@ -194,21 +194,21 @@
   color: #c4d2ba;
 }
 [data-theme="dark"] .skip-link {
-  background: #19251e;
+  background: var(--surface);
   color: #e2ece1;
 }
 [data-theme="dark"] :is(.reduction-label > span, .result-highlight > span) {
   color: var(--green);
 }
 [data-theme="dark"] .points-label {
-  background: #263927;
-  color: #dae7cb;
+  background: var(--tint, #263927);
+  color: var(--text);
 }
 [data-theme="dark"] .north-label {
-  background: #19251e;
+  background: var(--surface);
 }
 [data-theme="dark"] .location-chip {
-  background: #263927;
+  background: var(--tint, #263927);
 }
 [data-theme="dark"] .scene-controls button {
   color: #c4d2ba;
@@ -672,3 +672,34 @@
   color: var(--text);
   border: 1px solid var(--border);
 }
+
+.simple-section { margin-block: 1rem; }
+.simple-section > summary { cursor: pointer; padding: 1rem 1.25rem; min-height: 48px; font-weight: 600; color: var(--text); }
+.simple-section > summary:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; }
+.simple-section.panel { padding: 0; }
+.simple-section.panel > :not(summary) { margin: 0 1rem 1rem; }
+.map-tools { margin: 0; border-block: 1px solid var(--border); }
+.map-tools .studio-tools { border: 0; }
+
+/* Full accent palettes share semantic surfaces across both themes. */
+:root[data-accent="ocean"] { --background:#eef5fa; --surface:#fafdff; --text:#183747; --muted:#4d6879; --border:#cbdde8; --green:#245f7e; --tint:#dcecf6; }
+:root[data-accent="clay"] { --background:#faf2ed; --surface:#fffaf7; --text:#483027; --muted:#795c50; --border:#e6d3c8; --green:#8a4935; --tint:#f0dfd4; }
+:root[data-theme="dark"][data-accent="ocean"] { --background:#0d1b27; --surface:#152a39; --text:#e1eff8; --muted:#b0c7d8; --border:#324c60; --green:#8bc7e8; --tint:#213e52; }
+:root[data-theme="dark"][data-accent="clay"] { --background:#241814; --surface:#32241f; --text:#f4e5db; --muted:#d2b9a9; --border:#5a4337; --green:#efb79b; --tint:#493329; }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.sidebar,.topbar,.panel,.modal,.scene-caption,.scene-search,.layer-select,.scene-controls,.search-input,.button.secondary,.form-stack input,.form-stack select,.form-stack textarea,.profile-stats>div) { background:var(--surface); color:var(--text); border-color:var(--border); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.grow-card,.possibility-card,.challenge-banner,.report-summary,.notice,.sidebar nav a.active,.round-icon,.metric-icon,.profile-banner,.profile-avatar,.earned-badge,.community-guide,.segmented,.location-cover,.demo-help,.avatar,.campus-symbol,.pilot-pill) { background:var(--tint); color:var(--text); border-color:var(--border); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(h1,h2,h3,.brand,.sidebar nav a,.metric-number,.profile-points,.form-stack label) { color:var(--text); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.page-description,.workspace-label,.sidebar-foot,.source-link,.muted,.profile-stats span) { color:var(--muted); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) .segmented button.active { background:var(--green);color:var(--background); }
+.demo-accounts-box > summary { cursor:pointer; font-weight:600; min-height:44px; display:list-item; padding:0.6rem; }
+.demo-accounts-box[open] > summary { margin-bottom:0.75rem; }
+
+/* Navigation dimming must not recolor the page underneath it. */
+.nav-scrim { background: rgb(0 0 0 / 45%); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.brand-mark,.brand-symbol,.north-label,.scene-label,.scene-toolbar select,.scene-controls select,.layer-select select,.location-chip,.modal-head .icon-button,.debug-pill,.debug-toggle,.debug-panel,.debug-action-card,.notice.subtle) { background:var(--surface); color:var(--text); border-color:var(--border); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.grow-symbol,.brand em,.brand b,.brand span em,.scene-controls button,.sidebar-foot .tiny-dot,.pilot-pill,.points-label) { color:var(--green); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) :is(.green-dot,.tiny-dot) { background:var(--green); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) .brand-mark { background:var(--tint); color:var(--green); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) .brand-dot { color:var(--green); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) .debug-hover-btn { background:var(--surface); color:var(--text); border-color:var(--border); }
+:root:is([data-accent="ocean"],[data-accent="clay"]) .debug-hover-btn .debug-icon { color:var(--green); }

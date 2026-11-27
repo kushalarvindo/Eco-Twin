@@ -15,9 +15,12 @@ The OSM extract was retrieved on 4 November 2026. Individual features may reflec
 
 | Feature | Count |
 | --- | --- |
-| Building footprints | 55 |
+| Building footprints | 59 (including multipolygon courtyards) |
 | Roads and paths | 143 |
-| Open/green polygons | 11 |
+| Open/green polygons | 14 |
+| Mapped entrances | 32 |
+| Mapped street lamps | 20 |
+| Mapped parking bays | 8 |
 | Tree points | 4 |
 | Historical numbered references | 28 |
 | Virtual historical study areas | 1 |
@@ -42,10 +45,11 @@ The generator retains ways whose centroids lie inside the campus polygon. Origin
 Heights are assigned in this order:
 
 1. Numeric OSM `height` value.
-2. OSM `building:levels` multiplied by 3.2 metres.
-3. A default height of 9.6 metres.
+2. OSM way or multipolygon relation `building:levels` multiplied by 3.2 metres.
+3. Assumed 4.2 m for open roof canopies (`building=roof`).
+4. A default height of 9.6 metres.
 
-Mapped closed-way footprints determine the building outlines. Facades, window placement, roof details and fallback heights are approximate. Multipolygon courtyard holes and interiors are not reconstructed.
+Mapped closed-way and multipolygon relation footprints determine the building outlines (including 6 inner courtyard holes). Facades, window placement, entrance porticos, roof details and fallback heights are approximate. Interiors are not reconstructed.
 
 Named features map to stable application zone IDs where a correspondence is available. Unmatched buildings retain `osm-<way ID>` identifiers. Road widths use mapped values where available and default widths otherwise. Road connectivity is not a routing network.
 

@@ -39,7 +39,12 @@ def building_history(request):
         monday += timedelta(days=7)
     for key, qs in [('opened', local), ('resolved', resolved.filter(report__zone=zone))]:
         for row in qs.order_by().annotate(week=TruncWeek('created_at')).values('week').annotate(n=Count('pk')):
-            weeks[row['week'].date().isoformat()][key] = row['n']
+            if row['week'] is None:
+                continue
+            dt = timezone.localtime(row['week']).date() if timezone.is_aware(row['week']) else row['week'].date()
+            wk = dt.isoformat()
+            if wk in weeks:
+                weeks[wk][key] = row['n']
     try:
         page = int(request.query_params.get('page', '1'))
     except ValueError:
@@ -56,8 +61,8 @@ def electricity(request):
     meters = list(keys)
     if not meters:
         return Response({'meters': [], 'days': [], 'weeks': []})
-    zone = request.query_params.get('zone', meters[0]['zone_id'])
-    meter = request.query_params.get('meter', meters[0]['meter'])
+    zone = request.query_params.get('zone') or meters[0]['zone_id']
+    meter = request.query_params.get('meter') or meters[0]['meter']
     records = MeterReading.objects.filter(zone_id=zone,meter=meter).order_by('-date')
     latest = records.first()
     if not latest:

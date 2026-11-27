@@ -60,3 +60,12 @@ class AnalyticsTests(TestCase):
             file.write_text(header+row(8,9)+row(1,45))
             with self.assertRaises(CommandError):load()
             self.assertEqual(MeterReading.objects.count(),6)
+            empty_q = self.client.get('/api/analytics/electricity/?zone=&meter=')
+            self.assertEqual(empty_q.status_code, 200)
+
+    def test_resolved_update_before_opened_window_does_not_crash_history(self):
+        r = Report.objects.create(user=self.user, zone=self.zone, status='Verified', category='Water')
+        u = ReportUpdate.objects.create(report=r, status='Resolved')
+        ReportUpdate.objects.filter(pk=u.pk).update(created_at=timezone.now() - timedelta(days=45))
+        res = self.client.get('/api/analytics/buildings/?zone=cse&days=all&category=Water')
+        self.assertEqual(res.status_code, 200)

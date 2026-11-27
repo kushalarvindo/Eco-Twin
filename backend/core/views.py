@@ -9,7 +9,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction,IntegrityError
-from django.db.models import Sum,Q
+from django.db.models import Sum,Q,Count
 from django.http import JsonResponse,FileResponse,Http404
 from django.views.decorators.csrf import ensure_csrf_cookie,csrf_protect
 from django.views.decorators.http import require_http_methods
@@ -88,7 +88,7 @@ def text(data,key,minimum=1,maximum=2000):
     return val
 def report_dict(r,request):
     owner=request.user.is_authenticated and (request.user==r.user or request.user.is_staff)
-    return {'repair_image':f'/api/reports/{r.pk}/repair-image/' if r.repair_image else None,'confirmation':r.confirmation,'confirmation_note':r.confirmation_note,'id':r.pk,'title':r.title,'category':r.category,'description':r.description,'zone':r.zone_id,'zone_name':r.zone.name,'status':r.status,'assignee':r.assignee,'mine':request.user==r.user,'author':r.user.first_name or r.user.username,'created_at':r.created_at.isoformat(),'image':f'/api/reports/{r.pk}/image/','location_public':r.location_public,'coordinates':{'latitude':r.latitude,'longitude':r.longitude} if (owner or r.location_public) and r.latitude is not None else None,'history':[{'status':h.status,'note':h.note,'created_at':h.created_at.isoformat()} for h in r.history.all().order_by('created_at')]}
+    return {'repair_image':f'/api/reports/{r.pk}/repair-image/' if r.repair_image else None,'confirmation':r.confirmation,'confirmation_note':r.confirmation_note,'id':r.pk,'title':r.title,'category':r.category,'description':r.description,'zone':r.zone_id,'zone_name':r.zone.name,'status':r.status,'assignee':r.assignee,'mine':request.user.is_authenticated and request.user==r.user,'author':r.user.first_name or r.user.username,'created_at':r.created_at.isoformat(),'image':f'/api/reports/{r.pk}/image/','location_public':r.location_public,'coordinates':{'latitude':r.latitude,'longitude':r.longitude} if (owner or r.location_public) and r.latitude is not None else None,'history':[{'status':h.status,'note':h.note,'created_at':h.created_at.isoformat()} for h in r.history.all().order_by('created_at')]}
 def visible_reports(request):
     qs=Report.objects.select_related('zone','user').prefetch_related('history').order_by('-created_at')
     if request.user.is_authenticated and request.user.is_staff:return qs
@@ -110,8 +110,10 @@ def reports(request):
     category=request.data.get('category')
     if category not in ['Waste','Water','Energy','Green spaces','Transport']:raise ValidationError('Choose an issue category.')
     lat=lon=None
-    if request.data.get('latitude') is not None and request.data.get('latitude')!='':
-        try:lat=float(request.data['latitude']);lon=float(request.data['longitude'])
+    lat_raw=request.data.get('latitude')
+    lon_raw=request.data.get('longitude')
+    if (lat_raw is not None and lat_raw!='') or (lon_raw is not None and lon_raw!=''):
+        try:lat=float(lat_raw);lon=float(lon_raw)
         except (KeyError,ValueError,TypeError):raise ValidationError('Location coordinates are invalid.')
         if not math.isfinite(lat) or not math.isfinite(lon) or not (-90<=lat<=90 and -180<=lon<=180):raise ValidationError('Coordinates out of range.')
     public_location=str(request.data.get('location_public','')).lower() in ('true','1','on')
@@ -160,12 +162,14 @@ def report_image(request,pk):
     try:r=visible_reports(request).get(pk=pk)
     except Report.DoesNotExist:raise Http404
     if not r.image:raise Http404
-    response=FileResponse(r.image.open('rb'),content_type='image/jpeg');response['Cache-Control']='private, no-store';return response
+    try:handle=r.image.open('rb')
+    except (FileNotFoundError,OSError):raise Http404
+    response=FileResponse(handle,content_type='image/jpeg');response['Cache-Control']='private, no-store';return response
 
 @api_view(['GET'])
 def challenges(request):
     joins={p.challenge_id:p for p in Participation.objects.filter(user=request.user)} if request.user.is_authenticated else {}
-    return Response([{'id':c.pk,'title':c.title,'category':c.category,'description':c.description,'instructions':c.instructions,'points':c.points,'starts':c.starts,'ends':c.ends,'status':joins[c.pk].status if c.pk in joins else None,'review_note':joins[c.pk].review_note if c.pk in joins else '', 'participants':c.participation_set.count()} for c in Challenge.objects.all().order_by('id')])
+    return Response([{'id':c.pk,'title':c.title,'category':c.category,'description':c.description,'instructions':c.instructions,'points':c.points,'starts':c.starts,'ends':c.ends,'status':joins[c.pk].status if c.pk in joins else None,'review_note':joins[c.pk].review_note if c.pk in joins else '', 'participants':c.participant_count} for c in Challenge.objects.annotate(participant_count=Count('participation')).order_by('id')])
 
 @api_view(['POST'])
 def participation(request,pk):
@@ -182,7 +186,7 @@ def participation(request,pk):
 @api_view(['GET','PATCH'])
 def reviews(request,pk=None):
     require_staff(request)
-    if request.method=='GET':return Response([{'id':p.pk,'challenge':p.challenge.title,'user':p.user.first_name or p.user.username,'note':p.note,'image':f'/api/evidence/{p.pk}/','status':p.status} for p in Participation.objects.select_related('user','challenge').filter(status='Pending')])
+    if request.method=='GET':return Response([{'id':p.pk,'challenge':p.challenge.title,'user':p.user.first_name or p.user.username,'note':p.note,'image':f'/api/evidence/{p.pk}/','status':p.status} for p in Participation.objects.select_related('user','challenge').filter(status='Pending').order_by('created_at','pk')])
     with transaction.atomic():
         try:p=Participation.objects.select_for_update().select_related('challenge').get(pk=pk)
         except Participation.DoesNotExist:raise Http404
@@ -198,7 +202,9 @@ def evidence(request,pk):
     except Participation.DoesNotExist:raise Http404
     if not(request.user.is_staff or p.user_id==request.user.pk):raise PermissionDenied()
     if not p.evidence:raise Http404
-    res=FileResponse(p.evidence.open('rb'),content_type='image/jpeg');res['Cache-Control']='private, no-store';return res
+    try:handle=p.evidence.open('rb')
+    except (FileNotFoundError,OSError):raise Http404
+    res=FileResponse(handle,content_type='image/jpeg');res['Cache-Control']='private, no-store';return res
 
 @api_view(['GET','POST','DELETE'])
 def simulations(request,pk=None):
@@ -220,7 +226,11 @@ def simulations(request,pk=None):
 def posts(request):
     if request.method=='POST':
         require_user(request);Post.objects.create(user=request.user,body=text(request.data,'body',10,1500),zone=zone_for(request.data['zone']) if request.data.get('zone') else None)
-    return Response([{'id':p.pk,'body':p.body,'author':p.user.first_name or p.user.username,'zone_name':p.zone.name if p.zone else 'Campus-wide','votes':p.votes.count(),'voted':request.user.is_authenticated and p.votes.filter(user=request.user).exists(),'created_at':p.created_at} for p in Post.objects.select_related('user','zone').prefetch_related('votes').order_by('-created_at')[:100]])
+    items=[]
+    for p in Post.objects.select_related('user','zone').prefetch_related('votes').order_by('-created_at')[:100]:
+        votes=list(p.votes.all())
+        items.append({'id':p.pk,'body':p.body,'author':p.user.first_name or p.user.username,'zone_name':p.zone.name if p.zone else 'Campus-wide','votes':len(votes),'voted':request.user.is_authenticated and any(v.user_id==request.user.pk for v in votes),'created_at':p.created_at.isoformat()})
+    return Response(items)
 @api_view(['POST'])
 def vote(request,pk):
     require_user(request)

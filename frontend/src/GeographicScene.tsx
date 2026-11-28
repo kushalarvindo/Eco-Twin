@@ -13,7 +13,7 @@ import {
   MappedEntrances,
   CampusStreetscape,
 } from "./StudioScene";
-import { inside, walkable } from "./studio-math";
+import { inside, surfaceHeightAt, walkable } from "./studio-math";
 import type { Hotspots } from "./hotspots";
 import { usePreferences } from "./preferences";
 import ScenePalette from "./ScenePalette";
@@ -273,15 +273,17 @@ function IssuePinBadge({
 
 function wallStuccoColor(p: Feature) {
   if (p.tags.building === "construction") return "#d6c8b0";
-  if (p.id === "admin") return "#ece8dc";
+  if (p.id === "admin") return "#e6ebe6";
   if (p.id === "library" || p.name.toLowerCase().includes("library")) return "#efede7";
   if (p.id === "food-court" || p.name.toLowerCase().includes("food")) return "#ebd9c0";
+  if (p.id === "osm-133052568") return "#ebd1b9";
+  if (p.id === "osm-133052565") return "#ece3d3";
   if (
     p.id === "osm-133117221" ||
     p.name.toLowerCase().includes("hostel") ||
     p.id === "osm-581289525"
   )
-    return "#e7d8c7";
+    return "#ebe0cf";
   if (p.id === "osm-133053079" || p.id === "civil" || p.id === "cse") return "#eae4d5";
   return "#e2dfd4";
 }
@@ -384,6 +386,7 @@ function Footprint({
     return cols;
   }, [isRoof, p.points]);
   const construction = p.tags.building === "construction";
+  const roofMicroOffset = (Math.abs(Number(p.osm_id) || 0) % 11) * 0.0018;
   return (
     <group
       onPointerOver={(e) => {
@@ -552,7 +555,7 @@ function Footprint({
         userData={{ campusSurface: true }}
         geometry={roof}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, p.height_units + (isRoof ? 0.19 : 0.16), 0]}
+        position={[0, p.height_units + (isRoof ? 0.19 : 0.16) + roofMicroOffset, 0]}
         receiveShadow
         onClick={(e) => {
           if (e.delta > 5) return;
@@ -577,6 +580,8 @@ function Footprint({
             }
             roughness={0.55}
             metalness={0.08}
+            polygonOffset
+            polygonOffsetFactor={-1}
             side={THREE.DoubleSide}
           />
         ) : (
@@ -595,6 +600,8 @@ function Footprint({
             bumpScale={0.014}
             roughness={0.68}
             metalness={0.06}
+            polygonOffset
+            polygonOffsetFactor={-1}
             side={THREE.DoubleSide}
           />
         )}
@@ -603,7 +610,7 @@ function Footprint({
       <lineSegments
         visible={!cut}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, p.height_units + (isRoof ? 0.2 : 0.175), 0]}
+        position={[0, p.height_units + (isRoof ? 0.2 : 0.175) + roofMicroOffset, 0]}
       >
         <edgesGeometry args={[roof]} />
         <lineBasicMaterial color={active ? "#3e6d38" : "#afa998"} />
@@ -881,6 +888,7 @@ function InfrastructurePins({
   );
 }
 function ArchitecturalFacades({ exclude }: { exclude?: string }) {
+  const { invalidate } = useThree();
   const textures = useCampusTextures();
   const { glassTransforms, trimTransforms, bandTransforms } = useMemo(() => {
     const glassTransforms: THREE.Matrix4[] = [];
@@ -1044,7 +1052,8 @@ function ArchitecturalFacades({ exclude }: { exclude?: string }) {
     syncMesh(glassRef, glassTransforms);
     syncMesh(trimRef, trimTransforms);
     syncMesh(bandRef, bandTransforms);
-  }, [glassTransforms, trimTransforms, bandTransforms]);
+    invalidate();
+  }, [glassTransforms, trimTransforms, bandTransforms, invalidate]);
 
   return (
     <>
@@ -1106,9 +1115,6 @@ function ArchitecturalFacades({ exclude }: { exclude?: string }) {
 }
 
 const campusTrees: [number, number][] = [
-  [7.24, -5.71],
-  [5.69, -5.37],
-  [-25.84, -24.03],
   [-13.5, -6.9],
   [-43.1, 7.6],
   [-46.5, 4.45],
@@ -1125,15 +1131,14 @@ const campusTrees: [number, number][] = [
   [-38.3, -11.4],
   [-39.9, -12.9],
   [-43.4, -6.2],
-  [-13.9, -37.0],
-  [-9.5, -32.8],
-  [-18.4, -41.3],
   [8.7, 21.1],
   [11.1, 22.5],
   [6.4, 19.7],
   [-17.2, 5.2],
-  [-5.2, -16.2],
 ];
+
+const cricketPitchCenter =
+  data.green.find((g) => g.id === "parking")?.centroid ?? [-16.07, -36.98];
 
 function Ground() {
   const textures = useCampusTextures();
@@ -1218,12 +1223,24 @@ function Ground() {
           />
         </mesh>
       ))}
+      {/* Cricket & CS Sports Ground pitch strip & boundary ring */}
+      <group position={[cricketPitchCenter[0], 0.086, cricketPitchCenter[1]]} rotation={[0, -0.78, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[0.55, 3.3]} />
+          <meshStandardMaterial color="#cbb389" roughness={0.94} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+          <ringGeometry args={[4.4, 4.52, 48]} />
+          <meshBasicMaterial color="#eff4e8" transparent opacity={0.55} />
+        </mesh>
+      </group>
       {/* Varied Bengaluru Campus Trees: Royal Palms, Columnar Ashokas & Shade Canopies */}
       {validTrees.map(([x, z], i) => {
         const species = i % 3; // 0 = broad shade tree, 1 = palm, 2 = columnar ashoka
+        const baseY = surfaceHeightAt(x, z);
         return (
-          <group key={i} position={[x, 0, z]}>
-            <mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <group key={i} position={[x, baseY, z]}>
+            <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[species === 2 ? 0.38 : 0.62, 12]} />
               <meshBasicMaterial
                 color="#000000"
@@ -1348,10 +1365,14 @@ function Camera({
   }, [command, camera, invalidate, size.width]);
   useEffect(() => {
     gl.domElement.dataset.renderer = "threejs-geographic";
+    const raf = requestAnimationFrame(() => invalidate());
+    const t = window.setTimeout(() => invalidate(), 60);
     return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
       document.body.style.cursor = "auto";
     };
-  }, [gl]);
+  }, [gl, invalidate]);
   return (
     <OrbitControls
       ref={ref}
@@ -1365,26 +1386,35 @@ function Camera({
   );
 }
 function CampusLightingEnvironment({ dark }: { dark: boolean }) {
-  const { gl, scene } = useThree();
+  const { gl, scene, invalidate } = useThree();
   useEffect(() => {
     const env = createCampusEnvironment(gl, dark);
     scene.environment = env;
     scene.environmentIntensity = dark ? 0.55 : 0.78;
+    invalidate();
+    const raf = requestAnimationFrame(() => invalidate());
     return () => {
+      cancelAnimationFrame(raf);
       if (scene.environment === env) scene.environment = null;
       env.dispose();
     };
-  }, [gl, scene, dark]);
+  }, [gl, scene, dark, invalidate]);
   return null;
 }
 
 function CampusTextureProvider({ children }: { children: ReactNode }) {
-  const { gl } = useThree();
+  const { gl, invalidate } = useThree();
   const textures = useMemo(
     () => createCampusTextureSet(gl.capabilities.getMaxAnisotropy()),
     [gl],
   );
-  useEffect(() => () => textures.dispose(), [textures]);
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => invalidate());
+    return () => {
+      cancelAnimationFrame(raf);
+      textures.dispose();
+    };
+  }, [textures, invalidate]);
   return (
     <CampusTextureContext.Provider value={textures}>
       {children}

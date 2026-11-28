@@ -5,7 +5,12 @@ import {
   useStudio,
   WalkMiniMap,
 } from "./CampusStudio";
-import { mapCoordinates, type MapPoint } from "./studio-math";
+import {
+  mapCoordinates,
+  walkStart,
+  walkYaw,
+  type MapPoint,
+} from "./studio-math";
 import { Rainwater, Surveys, RepairEvidence } from "./FieldTools";
 import {
   useSample,
@@ -1122,8 +1127,41 @@ function ExplorerContent({
               </small>
             )}
           </div>
-          <details className="simple-section map-tools">
-            <summary>Explore 3D tools</summary>
+          <div className="quick-mode-bar" role="group" aria-label="Quick 3D studio modes">
+            {(
+              [
+                ["explore", "Orbit overview"],
+                ["walk", "Walk campus"],
+                ["sun", "Sun & shade"],
+                ["cutaway", "Floor cutaway"],
+                ["measure", "Measure"],
+              ] as const
+            ).map(([modeId, label]) => (
+              <button
+                key={modeId}
+                type="button"
+                className={studio.mode === modeId && view === "3d" ? "active" : ""}
+                aria-pressed={studio.mode === modeId && view === "3d"}
+                onClick={() => {
+                  studio.setMode(modeId);
+                  studio.setNotice("");
+                  studio.keys.current.clear();
+                  if (["pin", "measure"].includes(modeId)) studio.setPoints([]);
+                  if (modeId === "walk") {
+                    const start = walkStart(selected);
+                    studio.setPosition(start);
+                    studio.setYaw(walkYaw(selected, start));
+                  }
+                  setView("3d");
+                  setSource("geographic");
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <details className="simple-section map-tools" open={studio.mode !== "explore" ? true : undefined}>
+            <summary>Explore 3D tools & controls</summary>
           <StudioToolbar
             selected={selected}
             activate={() => {
@@ -1133,7 +1171,7 @@ function ExplorerContent({
             onPin={onPin}
           />
           </details>
-          <div className="scene-wrap">
+          <div className={`scene-wrap${studio.mode === "walk" ? " walk-active" : ""}`}>
             <div className="scene-toolbar">
               <label className="scene-search">
                 <Search size={16} />
@@ -1503,8 +1541,8 @@ function ExplorerContent({
                       admin: "Admin Block",
                       library: "Library",
                       "food-court": "Food Court",
-                      parking: "Parking",
-                      garden: "Green space",
+                      parking: "Cricket Ground",
+                      garden: "Mech Courtyard",
                     } as Record<string, string>
                   )[z.id] || z.name}
                 </button>

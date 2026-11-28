@@ -8,8 +8,10 @@ import {
 } from "react";
 import type { MapPoint, Proposal, ProposalObject } from "./studio-math";
 import {
+  headingLabel,
   inside,
   mapCoordinates,
+  nearestBuildingInfo,
   pathDistance,
   polygonArea,
   sunPosition,
@@ -67,8 +69,10 @@ function useStudioState() {
     [floor, setFloor] = useState(1),
     [notice, setNotice] = useState("");
   const [position, setPosition] = useState<MapPoint>(() => walkStart("cse")),
-    [yaw, setYaw] = useState(() => walkYaw("cse"));
+    [yaw, setYaw] = useState(() => walkYaw("cse")),
+    [sprint, setSprint] = useState(false);
   const keys = useRef(new Set<string>());
+  const resetHorizonSignal = useRef(0);
   const [panoramas, setPanoramas] = useState<Panorama[]>(() => [
       {
         id: "rvce-stitched",
@@ -126,7 +130,10 @@ function useStudioState() {
     setPosition,
     yaw,
     setYaw,
+    sprint,
+    setSprint,
     keys,
+    resetHorizonSignal,
     panoramas,
     setPanoramas,
     panorama,
@@ -359,30 +366,75 @@ export function StudioToolbar({
       </label>
       {s.mode === "walk" && (
         <>
-          <p>WASD to move (hold Shift to jog). Drag to look. Esc to exit.</p>
+          <p>
+            WASD or arrows to move · Shift or toggle to jog · Drag canvas to look ·
+            Esc to exit.
+          </p>
           <div className="walk-buttons" aria-label="Walking controls">
             {[
               ["w", "Forward"],
               ["s", "Back"],
-              ["a", "Left"],
-              ["d", "Right"],
+              ["a", "Strafe left"],
+              ["d", "Strafe right"],
               ["ArrowLeft", "Turn left"],
               ["ArrowRight", "Turn right"],
+              ["LookUp", "Look up"],
+              ["LookDown", "Look down"],
             ].map(([key, label]) => (
               <button
                 key={key}
+                type="button"
                 aria-label={label}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
                   s.keys.current.add(key);
                   window.dispatchEvent(new Event("campus-walk-input"));
                 }}
-                onPointerUp={() => s.keys.current.delete(key)}
+                onPointerUp={(e) => {
+                  s.keys.current.delete(key);
+                  e.currentTarget.blur();
+                }}
                 onPointerCancel={() => s.keys.current.clear()}
               >
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              aria-pressed={s.sprint}
+              onClick={(e) => {
+                s.setSprint((v) => !v);
+                e.currentTarget.blur();
+              }}
+            >
+              {s.sprint ? "Jogging (4.4 m/s)" : "Walking (2.1 m/s)"}
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                s.resetHorizonSignal.current += 1;
+                window.dispatchEvent(new Event("campus-walk-horizon"));
+                e.currentTarget.blur();
+              }}
+            >
+              Level view
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                const start = walkStart(selected);
+                s.setPosition(start);
+                s.setYaw(walkYaw(selected, start));
+                window.dispatchEvent(
+                  new CustomEvent("campus-walk-teleport", {
+                    detail: { pos: start, yaw: walkYaw(selected, start) },
+                  }),
+                );
+                e.currentTarget.blur();
+              }}
+            >
+              Reset at entrance
+            </button>
           </div>
         </>
       )}
@@ -905,72 +957,138 @@ export function WalkMiniMap({
   route?: { points: number[][] } | null;
 }) {
   const s = useStudio();
+  const [zoomFollow, setZoomFollow] = useState(true);
   if (s?.mode !== "walk") return null;
+
+  const px = s.position[0];
+  const pz = s.position[2];
+  const nearest = nearestBuildingInfo(px, pz);
+  const heading = headingLabel(s.yaw);
+  const viewBox = zoomFollow
+    ? `${(px - 22).toFixed(2)} ${(pz - 19).toFixed(2)} 44 38`
+    : "-65 -55 130 110";
+  const fwdX = -Math.sin(s.yaw),
+    fwdZ = -Math.cos(s.yaw);
+  const fovSpread = 0.45,
+    fovDist = zoomFollow ? 5.5 : 8.5;
+  const coneLeft = `${px + (-Math.sin(s.yaw + fovSpread)) * fovDist},${pz + (-Math.cos(s.yaw + fovSpread)) * fovDist}`;
+  const coneRight = `${px + (-Math.sin(s.yaw - fovSpread)) * fovDist},${pz + (-Math.cos(s.yaw - fovSpread)) * fovDist}`;
+
   return (
-    <div className="walk-minimap">
-      <svg
-        viewBox="-65 -55 130 110"
-        role="img"
-        aria-label="Your position on the campus map"
-      >
-        <polygon
-          points={campus.boundary.map((p) => p.join(",")).join(" ")}
-          fill="#d5dfc4"
-        />
-        {campus.buildings.map((b) => {
-          const holes = (b as { holes?: number[][][] }).holes;
-          if (holes?.length) {
-            const pathData = [b.points, ...holes]
-              .map(
-                (ring) =>
-                  "M" + ring.map((p) => p.join(",")).join("L") + "Z",
-              )
-              .join(" ");
+    <>
+      <div className="walk-hud" role="status" aria-live="off">
+        <span>
+          <strong>Compass</strong> {heading}
+        </span>
+        <span>
+          <strong>Near</strong> {nearest.name} (~{nearest.distanceM} m)
+        </span>
+        <span>
+          <strong>Eye level</strong> 1.7 m
+        </span>
+      </div>
+      <div className="walk-minimap">
+        <div className="walk-minimap-head">
+          <span>N ↑</span>
+          <button
+            type="button"
+            className="walk-minimap-toggle"
+            onClick={(e) => {
+              setZoomFollow((v) => !v);
+              e.currentTarget.blur();
+            }}
+            title="Toggle zoomed follow map or full campus map"
+          >
+            {zoomFollow ? "Full map" : "Zoom in"}
+          </button>
+        </div>
+        <svg
+          viewBox={viewBox}
+          role="img"
+          aria-label="Your position on the campus map"
+        >
+          <polygon
+            points={campus.boundary.map((p) => p.join(",")).join(" ")}
+            fill="#d5dfc4"
+          />
+          {campus.green.map((g) => (
+            <polygon
+              key={g.id}
+              points={g.points.map((p) => p.join(",")).join(" ")}
+              fill="#b4cf9e"
+            />
+          ))}
+          {campus.roads.map((r) => (
+            <polyline
+              key={r.id}
+              points={r.points.map((p) => p.join(",")).join(" ")}
+              fill="none"
+              stroke="#eef0ea"
+              strokeWidth={Math.max(0.45, r.width_units * 0.85)}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ))}
+          {campus.buildings.map((b) => {
+            const holes = (b as { holes?: number[][][] }).holes;
+            const fill = b.id === nearest.id ? "#3f6a48" : "#68806c";
+            if (holes?.length) {
+              const pathData = [b.points, ...holes]
+                .map(
+                  (ring) =>
+                    "M" + ring.map((p) => p.join(",")).join("L") + "Z",
+                )
+                .join(" ");
+              return (
+                <path
+                  key={b.id}
+                  d={pathData}
+                  fill={fill}
+                  fillRule="evenodd"
+                />
+              );
+            }
             return (
-              <path
+              <polygon
                 key={b.id}
-                d={pathData}
-                fill="#68806c"
-                fillRule="evenodd"
+                points={b.points.map((p) => p.join(",")).join(" ")}
+                fill={fill}
               />
             );
-          }
-          return (
-            <polygon
-              key={b.id}
-              points={b.points.map((p) => p.join(",")).join(" ")}
-              fill="#68806c"
+          })}
+          {route && (
+            <polyline
+              points={route.points
+                .map((p) => [p[0], p[2] ?? p[1]].join(","))
+                .join(" ")}
+              stroke="#1d6288"
+              strokeWidth="0.9"
+              fill="none"
             />
-          );
-        })}
-        {route && (
-          <polyline
-            points={route.points
-              .map((p) => [p[0], p[2] ?? p[1]].join(","))
-              .join(" ")}
-            stroke="#1d6288"
-            strokeWidth="1"
-            fill="none"
+          )}
+          <polygon
+            points={`${px},${pz} ${coneLeft} ${coneRight}`}
+            fill="rgba(187, 48, 48, 0.24)"
           />
-        )}
-        <line
-          x1={s.position[0]}
-          y1={s.position[2]}
-          x2={s.position[0] - Math.sin(s.yaw) * 5}
-          y2={s.position[2] - Math.cos(s.yaw) * 5}
-          stroke="#a32b2b"
-          strokeWidth="1.3"
-        />
-        <circle
-          cx={s.position[0]}
-          cy={s.position[2]}
-          r="1.7"
-          fill="#bb3030"
-          stroke="white"
-          strokeWidth=".5"
-        />
-      </svg>
-      <small>Position in the model</small>
-    </div>
+          <line
+            x1={px}
+            y1={pz}
+            x2={px + fwdX * (zoomFollow ? 4.2 : 6)}
+            y2={pz + fwdZ * (zoomFollow ? 4.2 : 6)}
+            stroke="#a32b2b"
+            strokeWidth={zoomFollow ? "0.7" : "1.3"}
+          />
+          <circle
+            cx={px}
+            cy={pz}
+            r={zoomFollow ? "1.0" : "1.7"}
+            fill="#bb3030"
+            stroke="white"
+            strokeWidth={zoomFollow ? ".3" : ".5"}
+          />
+        </svg>
+        <small>Position in the model</small>
+      </div>
+    </>
   );
 }

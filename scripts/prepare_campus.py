@@ -95,6 +95,13 @@ mapping = {
     '132995521': 'ai-mca',
 }
 
+PHOTO_LEVEL_OVERRIDES = {
+    '133117221': (
+        5,
+        'Estimated 5 levels (ground stilt + 4 upper floors × 3.2 m = 16.0 m) from official RVCE Hostel1.JPG and 2012 Wikimedia Commons photo; OSM omits building:levels',
+    ),
+}
+
 data = {
     'origin_lon_lat': origin,
     'metres_per_scene_unit': 6,
@@ -102,7 +109,7 @@ data = {
     'source': 'https://www.openstreetmap.org/way/55685638',
     'attribution': '© OpenStreetMap contributors · ODbL',
     'retrieved_date': '2026-11-04',
-    'height_policy': 'Explicit OSM height if present; otherwise OSM way/relation building:levels × assumed 3.2 m; 4.2 m for open roof canopies (building=roof); otherwise assumed 9.6 m. Facades, window placement and roof details are illustrative.',
+    'height_policy': 'Explicit OSM height if present; otherwise OSM way/relation building:levels × assumed 3.2 m; photo-verified level count where OSM omits levels (documented per building); 4.2 m for open roof canopies (building=roof); otherwise assumed 9.6 m. Facades, window placement and roof details are illustrative.',
     'boundary': [convert(p) for p in poly],
     'buildings': [],
     'roads': [],
@@ -112,10 +119,40 @@ data = {
     'entrances': [],
     'street_lamps': [],
     'landmarks': [],
+    'context_pois': [],
+    'context_rivers': [],
     'context_roads': [],
     'context_metro': {'viaducts': [], 'stations': []},
     'main_gate': None,
 }
+
+COURTYARD_GREEN_NAMES = {
+    '636268134': 'Mechanical Courtyard Garden',
+    '695545687': 'Biotechnology Courtyard Garden',
+    '695545710': 'Chemical Courtyard Garden',
+    '1286468162': 'Krishna Hostel Courtyard Lawn',
+}
+
+
+def fallback_feature_name(key, tags):
+    if 'building' in tags:
+        if key == '133052402':
+            return 'Central Library'
+        if tags.get('building') == 'roof':
+            return 'Open roof canopy'
+        return f'Campus building {key[-4:]}'
+    if key in COURTYARD_GREEN_NAMES:
+        return COURTYARD_GREEN_NAMES[key]
+    if tags.get('leisure') == 'outdoor_seating':
+        return f'Outdoor seating area {key[-4:]}'
+    if tags.get('leisure') == 'garden':
+        return f'Campus garden {key[-4:]}'
+    if tags.get('leisure') == 'park':
+        return f'Campus park {key[-4:]}'
+    if tags.get('landuse') == 'grass':
+        return f'Campus lawn {key[-4:]}'
+    return f'Campus green area {key[-4:]}'
+
 
 building_node_lookup = {}
 
@@ -134,15 +171,14 @@ for key, w in ways.items():
         continue
 
     geometry = [convert(p) for p in pts]
-    default_name = 'Central Library' if key == '133052402' else (
-        'Open roof canopy' if tags.get('building') == 'roof' and 'name' not in tags else f'Campus building {key[-4:]}'
-    )
+    default_name = fallback_feature_name(key, tags)
+    display_name = 'Cricket Ground (CS Ground)' if key == '1313225783' else tags.get('name', default_name)
     src_url = f"https://www.openstreetmap.org/relation/{rmeta['rel_id']}" if (rmeta and 'name' not in wtags and 'building' not in wtags) else f'https://www.openstreetmap.org/way/{key}'
 
     feature = {
         'id': mapping.get(key, f'osm-{key}'),
         'osm_id': key,
-        'name': tags.get('name', default_name),
+        'name': display_name,
         'points': geometry,
         'centroid': convert(centre),
         'tags': tags,
@@ -163,6 +199,10 @@ for key, w in ways.items():
                 lvl = max(1, float(tags['building:levels']))
                 height = lvl * 3.2
                 basis = 'OSM levels × assumed 3.2 m per level'
+            elif key in PHOTO_LEVEL_OVERRIDES:
+                lvl, pbasis = PHOTO_LEVEL_OVERRIDES[key]
+                height = lvl * 3.2
+                basis = pbasis
         except ValueError:
             pass
         feature.update(height_m=height, height_units=height / 6, height_basis=basis)
@@ -264,12 +304,26 @@ for wid, w in ways.items():
         data['context_roads'].append({'id': wid, 'name': 'Mysore Road (NH275)', 'points': clipped, 'width_units': 2.2})
     elif wtags.get('railway') == 'subway' and wtags.get('bridge') == 'viaduct':
         data['context_metro']['viaducts'].append({'id': wid, 'name': wtags.get('name', 'Namma Metro Purple Line'), 'points': clipped})
+    elif wid == '1054822214' or (wtags.get('waterway') == 'river' and wtags.get('name') == 'Vrishabhavati'):
+        river_pts = [p for p in pts if -20 <= p[0] <= 95 and -65 <= p[1] <= 75]
+        if len(river_pts) >= 2:
+            data['context_rivers'].append({'id': wid, 'name': 'Vrishabhavati River', 'points': river_pts})
 
 for nid, coords in nodes.items():
     tags = node_tags[nid]
     pt = convert(coords)
     if tags.get('railway') == 'station' and in_context_box(pt):
         data['context_metro']['stations'].append({'id': nid, 'name': tags.get('name', 'Metro Station'), 'point': pt})
+    if inside(*coords) or in_context_box(pt):
+        if tags.get('amenity') in ('clinic', 'post_office', 'atm', 'drinking_water') or nid == '248677023':
+            kind = 'bus_stop' if nid == '248677023' else tags.get('amenity')
+            if inside(*coords) or nid == '248677023':
+                data['context_pois'].append({
+                    'id': nid,
+                    'kind': kind,
+                    'name': tags.get('name', kind.replace('_', ' ').title()),
+                    'point': pt,
+                })
 
 if '11121305581' in nodes and '11372835915' in nodes:
     g1 = convert(nodes['11121305581'])

@@ -21,6 +21,8 @@ The OSM extract was retrieved on 4 November 2026. Individual features may reflec
 | Mapped entrances | 32 |
 | Mapped street lamps | 20 |
 | Mapped parking bays | 8 |
+| Campus context POIs (bank ATM, post office, clinic, bus shelter, drinking water) | 6 |
+| Vrishabhavati River corridor segments | 2 |
 | Tree points | 4 |
 | Historical numbered references | 28 |
 | Virtual historical study areas | 1 |
@@ -46,10 +48,11 @@ Heights are assigned in this order:
 
 1. Numeric OSM `height` value.
 2. OSM way or multipolygon relation `building:levels` multiplied by 3.2 metres.
-3. Assumed 4.2 m for open roof canopies (`building=roof`).
-4. A default height of 9.6 metres.
+3. Photo-referenced level estimates where OSM omits `building:levels` (`Sir M V Hostel` `133117221`: 5 levels / 16.0 m verified from RVCE `Hostel1.JPG` and 2012 Wikimedia Commons photo).
+4. Assumed 4.2 m for open roof canopies (`building=roof`).
+5. A default height of 9.6 metres.
 
-Mapped closed-way and multipolygon relation footprints determine the building outlines (including 6 inner courtyard holes). Facades, window placement, entrance porticos, roof details and fallback heights are approximate. Interiors are not reconstructed.
+Mapped closed-way and multipolygon relation footprints determine the building outlines (including 6 inner courtyard holes). Facades, window placement, entrance porticos, roof details and fallback heights are approximate (guided by OSM footprints and public RVCE / Wikimedia reference photos where available). Interiors are not reconstructed. Note: OSM way `1313225783` carries `leisure=pitch, sport=cricket` under legacy OSM name `Ground parking` and is displayed as `Cricket Ground (CS Ground)` while keeping stable zone ID `parking`.
 
 Named features map to stable application zone IDs where a correspondence is available. Unmatched buildings retain `osm-<way ID>` identifiers. Road widths use mapped values where available and default widths otherwise. Road connectivity is not a routing network.
 

@@ -104,3 +104,12 @@ npm test
 - Removed repeated slogans and page eyebrows. Source notes, height assumptions and advanced object controls are expandable. The existing debug drawer and persona buttons are unchanged.
 
 Physical-device walking controls, a genuine campus panorama, surveyed floor plans, current facade accuracy and a complete manual accessibility review remain outside this verification.
+
+## 28 November 2026 — Accuracy, Walk-Mode & UI verification
+
+- `npm run check`, `npm run test:studio` (extended for walk surface height, `resolveWalkMove`, gate/landmark collisions, and `campusViewpoints` / `campusInfrastructure` `fact_id` verification), `npm run test:routes`, `npm test` (22 backend tests in 16.492s), and `npm run build` passed cleanly after all source changes.
+- Live Chromium / Edge WebGL checks (`1440x900` and `390x844`, light and dark modes, `0` console/page errors) verified:
+  - Remounting `3D view` → `2D map` → `3D view` immediately renders all `780` draw calls (`257,712` triangles) without requiring mouse movement.
+  - All `campusViewpoints` (`Admin Quadrangle`, `CSE Block`, `Central Library`, `Food Court`, `Mysuru Road Gate & Metro`, `Hostels & East Campus`) frame their mapped targets accurately, with `Pattanagere Station` parallel to the metro viaduct.
+  - `Environmental infrastructure` pins match curated facts (`F011`, `F012`, `F015`, `F016`, `F018`).
+  - Walk Mode places pedestrian eye height at `1.7 m` above road/apron/lawn surfaces (`y = 0.403–0.416` on paved paths/entrances), keeps WASD active after clicking on-screen walk buttons, and renders the compass/proximity HUD + zoomable minimap without overlapping bottom controls.

@@ -12,6 +12,7 @@ import {
   Layers,
 } from "lucide-react";
 import type { User, Report } from "./types";
+import campusGeo from "./campus-geographic.json";
 
 import {
   DEMO_CLIENT_STUDENT,
@@ -143,7 +144,7 @@ export function DebugMode({
       return [...missing, ...prev];
     });
     notify(
-      "Loaded all 50 campus demonstration reports across all 55 RVCE buildings!",
+      `Loaded all 50 campus demonstration reports across ${campusGeo.buildings.length} mapped RVCE buildings!`,
     );
   };
 

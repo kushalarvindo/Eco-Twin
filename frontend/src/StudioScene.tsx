@@ -5,8 +5,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three";
 import { useStudio } from "./CampusStudio";
 import {
+  WALK_EYE_OFFSET,
   inside,
+  resolveWalkMove,
   sunPosition,
+  surfaceHeightAt,
   walkable,
   walkStart,
   walkYaw,
@@ -415,6 +418,8 @@ export function WalkCamera({ selected }: { selected: string }) {
     pitch = useRef(0),
     last = useRef(0),
     shiftHeld = useRef(false);
+  const sprintRef = useRef(s.sprint);
+  sprintRef.current = s.sprint;
   const prevSelected = useRef<string | null>(null);
   useEffect(() => {
     if (prevSelected.current === null) {
@@ -443,7 +448,7 @@ export function WalkCamera({ selected }: { selected: string }) {
     gl.domElement.tabIndex = 0;
     gl.domElement.focus({ preventScroll: true });
     const ignored = (e: KeyboardEvent) =>
-      /INPUT|TEXTAREA|SELECT|BUTTON/.test(
+      /INPUT|TEXTAREA|SELECT/.test(
         (e.target as HTMLElement)?.tagName ?? "",
       );
     const down = (e: KeyboardEvent) => {
@@ -506,6 +511,21 @@ export function WalkCamera({ selected }: { selected: string }) {
       previous = null;
     };
     const wake = () => invalidate(),
+      horizon = () => {
+        pitch.current = 0;
+        camera.rotation.set(0, yaw.current, 0, "YXZ");
+        invalidate();
+      },
+      teleport = (e: Event) => {
+        const detail = (e as CustomEvent<{ pos: MapPoint; yaw: number }>).detail;
+        if (!detail) return;
+        pos.current.set(...detail.pos);
+        yaw.current = detail.yaw;
+        pitch.current = 0;
+        camera.position.copy(pos.current);
+        camera.rotation.set(0, yaw.current, 0, "YXZ");
+        invalidate();
+      },
       blur = () => {
         s.keys.current.clear();
         shiftHeld.current = false;
@@ -514,6 +534,8 @@ export function WalkCamera({ selected }: { selected: string }) {
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
     window.addEventListener("campus-walk-input", wake);
+    window.addEventListener("campus-walk-horizon", horizon);
+    window.addEventListener("campus-walk-teleport", teleport);
     gl.domElement.addEventListener("pointerdown", pointerDown);
     gl.domElement.addEventListener("pointermove", pointerMove);
     gl.domElement.addEventListener("pointerup", pointerUp);
@@ -523,6 +545,8 @@ export function WalkCamera({ selected }: { selected: string }) {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
       window.removeEventListener("campus-walk-input", wake);
+      window.removeEventListener("campus-walk-horizon", horizon);
+      window.removeEventListener("campus-walk-teleport", teleport);
       gl.domElement.removeEventListener("pointerdown", pointerDown);
       gl.domElement.removeEventListener("pointermove", pointerMove);
       gl.domElement.removeEventListener("pointerup", pointerUp);
@@ -536,12 +560,19 @@ export function WalkCamera({ selected }: { selected: string }) {
       dt = Math.min(delta, 0.05);
     yaw.current +=
       ((k.has("ArrowLeft") ? 1 : 0) - (k.has("ArrowRight") ? 1 : 0)) * dt * 1.4;
+    if (k.has("LookUp") || k.has("LookDown")) {
+      pitch.current = THREE.MathUtils.clamp(
+        pitch.current + ((k.has("LookUp") ? 1 : 0) - (k.has("LookDown") ? 1 : 0)) * dt * 1.1,
+        -1.2,
+        1.2,
+      );
+    }
     const forward =
         (k.has("w") || k.has("ArrowUp") ? 1 : 0) -
         (k.has("s") || k.has("ArrowDown") ? 1 : 0),
       side = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0),
       len = Math.hypot(forward, side) || 1,
-      speed = ((shiftHeld.current ? 4.4 : 2.1) / 6) * dt;
+      speed = (((shiftHeld.current || sprintRef.current) ? 4.4 : 2.1) / 6) * dt;
     const dx =
         ((-Math.sin(yaw.current) * forward + Math.cos(yaw.current) * side) /
           len) *
@@ -550,8 +581,13 @@ export function WalkCamera({ selected }: { selected: string }) {
         ((-Math.cos(yaw.current) * forward - Math.sin(yaw.current) * side) /
           len) *
         speed;
-    if (walkable(pos.current.x + dx, pos.current.z)) pos.current.x += dx;
-    if (walkable(pos.current.x, pos.current.z + dz)) pos.current.z += dz;
+    if (dx !== 0 || dz !== 0) {
+      const [nx, nz] = resolveWalkMove(pos.current.x, pos.current.z, dx, dz);
+      pos.current.x = nx;
+      pos.current.z = nz;
+    }
+    const targetY = surfaceHeightAt(pos.current.x, pos.current.z) + WALK_EYE_OFFSET;
+    pos.current.y += (targetY - pos.current.y) * Math.min(1, dt * 14);
     camera.position.copy(pos.current);
     camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
     if (state.clock.elapsedTime - last.current > 0.12) {
@@ -559,7 +595,7 @@ export function WalkCamera({ selected }: { selected: string }) {
       s.setYaw(yaw.current);
       last.current = state.clock.elapsedTime;
     }
-    if (k.size) invalidate();
+    if (k.size || Math.abs(targetY - pos.current.y) > 0.002) invalidate();
   });
   return (
     <PerspectiveCamera
@@ -567,7 +603,6 @@ export function WalkCamera({ selected }: { selected: string }) {
       fov={68}
       near={0.025}
       far={320}
-      position={s.position}
     />
   );
 }
@@ -798,6 +833,17 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
       points: [number, number][];
       width_units: number;
     }[];
+    context_rivers?: {
+      id: string;
+      name: string;
+      points: [number, number][];
+    }[];
+    context_pois?: {
+      id: string;
+      kind: string;
+      name: string;
+      point: [number, number];
+    }[];
     context_metro?: {
       viaducts: { id: string; name: string; points: [number, number][] }[];
       stations: { id: string; name: string; point: [number, number] }[];
@@ -810,13 +856,15 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
   };
   const lamps = geoData.street_lamps ?? [];
   const landmarks = geoData.landmarks ?? [];
+  const pois = geoData.context_pois ?? [];
   const gate = geoData.main_gate;
   const benches = campus.green.filter(
     (g) => (g.tags as Record<string, string>)?.leisure === "outdoor_seating",
   );
 
-  const { contextRoadGeom, metroViaductGeom, metroPierGeom } = useMemo(() => {
+  const { contextRoadGeom, contextRiverGeom, metroViaductGeom, metroPierGeom } = useMemo(() => {
     const roadChunks: THREE.BufferGeometry[] = [];
+    const riverChunks: THREE.BufferGeometry[] = [];
     const viaductChunks: THREE.BufferGeometry[] = [];
     const pierChunks: THREE.BufferGeometry[] = [];
 
@@ -832,6 +880,20 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
         g.rotateY(-Math.atan2(dz, dx));
         g.translate((ax + bx) / 2, 0.03, (az + bz) / 2);
         roadChunks.push(g);
+      }
+    }
+    for (const riv of geoData.context_rivers ?? []) {
+      for (let i = 1; i < riv.points.length; i++) {
+        const [ax, az] = riv.points[i - 1],
+          [bx, bz] = riv.points[i];
+        const dx = bx - ax,
+          dz = bz - az,
+          len = Math.hypot(dx, dz);
+        if (!len || len > 35) continue;
+        const g = new THREE.BoxGeometry(len, 0.025, 2.4);
+        g.rotateY(-Math.atan2(dz, dx));
+        g.translate((ax + bx) / 2, -0.02, (az + bz) / 2);
+        riverChunks.push(g);
       }
     }
     for (const v of geoData.context_metro?.viaducts ?? []) {
@@ -856,25 +918,37 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
 
     const contextRoadGeom = roadChunks.length ? mergeGeometries(roadChunks) : null;
     if (contextRoadGeom) applyWorldPlanarUVs(contextRoadGeom, 1.5);
+    const contextRiverGeom = riverChunks.length ? mergeGeometries(riverChunks) : null;
     const metroViaductGeom = viaductChunks.length ? mergeGeometries(viaductChunks) : null;
     const metroPierGeom = pierChunks.length ? mergeGeometries(pierChunks) : null;
     roadChunks.forEach((g) => g.dispose());
+    riverChunks.forEach((g) => g.dispose());
     viaductChunks.forEach((g) => g.dispose());
     pierChunks.forEach((g) => g.dispose());
-    return { contextRoadGeom, metroViaductGeom, metroPierGeom };
+    return { contextRoadGeom, contextRiverGeom, metroViaductGeom, metroPierGeom };
   }, []);
 
   useEffect(
     () => () => {
       contextRoadGeom?.dispose();
+      contextRiverGeom?.dispose();
       metroViaductGeom?.dispose();
       metroPierGeom?.dispose();
     },
-    [contextRoadGeom, metroViaductGeom, metroPierGeom],
+    [contextRoadGeom, contextRiverGeom, metroViaductGeom, metroPierGeom],
   );
 
   return (
     <group name="campus-streetscape">
+      {contextRiverGeom && (
+        <mesh geometry={contextRiverGeom} receiveShadow>
+          <meshStandardMaterial
+            color={dark ? "#2c4c57" : "#4b7f8c"}
+            roughness={0.22}
+            metalness={0.35}
+          />
+        </mesh>
+      )}
       {contextRoadGeom && (
         <mesh geometry={contextRoadGeom} receiveShadow>
           <meshStandardMaterial
@@ -897,7 +971,7 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
         </mesh>
       )}
       {(geoData.context_metro?.stations ?? []).map((st) => (
-        <group key={st.id} position={[st.point[0], 2.7, st.point[1]]} rotation={[0, -0.78, 0]}>
+        <group key={st.id} position={[st.point[0], 2.7, st.point[1]]} rotation={[0, 0.77, 0]}>
           <mesh position={[0, 0.35, 0]} castShadow>
             <boxGeometry args={[4.4, 0.55, 1.85]} />
             <meshStandardMaterial color="#d9dfe3" roughness={0.55} />
@@ -921,6 +995,76 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
           />
         </group>
       ))}
+      {pois.map((poi) => {
+        if (poi.kind === "bus_stop") {
+          return (
+            <group key={poi.id} position={[poi.point[0], 0.06, poi.point[1]]} rotation={[0, 0.77, 0]}>
+              <mesh position={[0, 0.36, 0]} castShadow>
+                <boxGeometry args={[1.05, 0.05, 0.45]} />
+                <meshStandardMaterial color="#1f4c7a" roughness={0.5} />
+              </mesh>
+              <mesh position={[0, 0.18, -0.18]} castShadow>
+                <boxGeometry args={[0.98, 0.34, 0.04]} />
+                <meshStandardMaterial color="#3c4856" roughness={0.65} />
+              </mesh>
+              <FasciaSign
+                title="BMTC · RV COLLEGE"
+                position={[0, 0.39, 0.22]}
+                width={0.95}
+                height={0.14}
+                bg="#1d4470"
+                accent="#fde047"
+              />
+            </group>
+          );
+        }
+        if (poi.kind === "clinic") {
+          return (
+            <group key={poi.id} position={[poi.point[0], 0.12, poi.point[1]]}>
+              <mesh position={[0, 0.28, 0]} castShadow>
+                <boxGeometry args={[0.55, 0.48, 0.45]} />
+                <meshStandardMaterial color="#f5f3ef" roughness={0.7} />
+              </mesh>
+              <mesh position={[0, 0.56, 0]} castShadow>
+                <boxGeometry args={[0.62, 0.06, 0.52]} />
+                <meshStandardMaterial color="#c94438" roughness={0.6} />
+              </mesh>
+              <FasciaSign
+                title="MEDICAL CENTRE 24/7"
+                position={[0, 0.42, 0.24]}
+                width={0.72}
+                height={0.14}
+                bg="#991b1b"
+                accent="#ffffff"
+              />
+            </group>
+          );
+        }
+        if (poi.kind === "post_office") {
+          return (
+            <mesh key={poi.id} position={[poi.point[0], 0.26, poi.point[1]]} castShadow>
+              <cylinderGeometry args={[0.07, 0.07, 0.24, 10]} />
+              <meshStandardMaterial color="#c8231c" roughness={0.45} />
+            </mesh>
+          );
+        }
+        if (poi.kind === "atm") {
+          return (
+            <group key={poi.id} position={[poi.point[0], 0.14, poi.point[1]]}>
+              <FasciaSign
+                title="KOTAK BANK & POST"
+                subtitle="RVCE BRANCH · ATM"
+                position={[0, 0.56, 0]}
+                width={1.1}
+                height={0.18}
+                bg="#b91c1c"
+                accent="#ffffff"
+              />
+            </group>
+          );
+        }
+        return null;
+      })}
       {gate && (
         <group
           name="rvce-main-gate"
@@ -1064,13 +1208,21 @@ export function CampusStreetscape({ dark = false }: { dark?: boolean }) {
         if (lm.kind === "memorial") {
           return (
             <group key={lm.id} position={[lm.point[0], 0.15, lm.point[1]]}>
-              <mesh position={[0, 0.05, 0]} castShadow>
+              <mesh position={[0, 0.05, 0]} castShadow receiveShadow>
                 <boxGeometry args={[0.75, 0.1, 0.75]} />
-                <meshStandardMaterial color="#9e998d" roughness={0.82} />
+                <meshStandardMaterial color="#8f8b80" map={textures?.graniteMap} roughness={0.85} />
               </mesh>
-              <mesh position={[0, 0.32, 0]} castShadow>
-                <boxGeometry args={[0.28, 0.45, 0.28]} />
-                <meshStandardMaterial color="#616660" roughness={0.65} />
+              <mesh position={[0, 0.28, 0]} castShadow>
+                <cylinderGeometry args={[0.16, 0.22, 0.36, 4]} />
+                <meshStandardMaterial color="#7b786f" map={textures?.graniteMap} roughness={0.82} />
+              </mesh>
+              <mesh position={[0, 0.51, 0]} castShadow>
+                <cylinderGeometry args={[0.075, 0.11, 0.14, 10]} />
+                <meshStandardMaterial color="#7c5634" metalness={0.62} roughness={0.35} />
+              </mesh>
+              <mesh position={[0, 0.62, 0]} castShadow>
+                <sphereGeometry args={[0.068, 12, 12]} />
+                <meshStandardMaterial color="#8c6239" metalness={0.65} roughness={0.32} />
               </mesh>
             </group>
           );
@@ -1124,11 +1276,15 @@ export function LandmarkDetails() {
       "cse",
       "library",
       "osm-133117221",
+      "osm-133052568",
+      "osm-133052565",
+      "osm-581289525",
       "osm-133053079",
       "ece",
       "eee",
       "civil",
       "food-court",
+      "osm-1327820775",
     ].includes(b.id),
   );
   return (
@@ -1207,49 +1363,160 @@ export function LandmarkDetails() {
             )}
             {b.id === "osm-133117221" && (
               <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>
-                {Array.from(
-                  { length: Math.max(1, Math.round(b.height_m / 3.2)) },
-                  (_, i) => {
-                    const yPos = 0.35 + (i * 3.2) / 6;
-                    return (
-                      <group key={i} position={[0, yPos, 0]}>
-                        <mesh position={[0, 0, 0.08]} castShadow>
-                          <boxGeometry args={[edge.length * 0.96, 0.11, 0.22]} />
-                          <meshStandardMaterial
-                            color="#c99072"
-                            map={textures?.terracottaMap}
-                            bumpMap={textures?.terracottaBump}
-                            bumpScale={0.015}
-                            roughness={0.72}
-                          />
-                        </mesh>
-                        <mesh position={[0, 0.09, 0.16]}>
-                          <boxGeometry args={[edge.length * 0.94, 0.02, 0.025]} />
-                          <meshStandardMaterial color="#343b3e" metalness={0.55} />
-                        </mesh>
-                      </group>
-                    );
-                  },
-                )}
-                <mesh
-                  position={[
-                    -edge.length * 0.22,
-                    b.height_units / 2 + 0.06,
-                    0.15,
-                  ]}
-                >
-                  <boxGeometry args={[0.48, b.height_units + 0.12, 0.08]} />
+                {/* Ground stilt structural columns matching Sir M V Hostel (Hostel1.JPG) */}
+                {[-edge.length * 0.36, -edge.length * 0.12, edge.length * 0.12, edge.length * 0.36].map((sx) => (
+                  <mesh key={sx} position={[sx, 0.22, 0.1]} castShadow>
+                    <boxGeometry args={[0.14, 0.44, 0.16]} />
+                    <meshStandardMaterial color="#e6dfd1" roughness={0.82} />
+                  </mesh>
+                ))}
+                {/* 4 upper residential balcony floors above stilt level */}
+                {[1, 2, 3, 4].map((floorIdx) => {
+                  const yPos = 0.46 + (floorIdx - 0.5) * (3.2 / 6);
+                  return (
+                    <group key={floorIdx} position={[0, yPos, 0]}>
+                      {[-edge.length * 0.33, 0, edge.length * 0.31].map((bx, bi) => (
+                        <group key={bi} position={[bx, 0, 0.09]}>
+                          <mesh castShadow>
+                            <boxGeometry args={[edge.length * 0.22, 0.14, 0.2]} />
+                            <meshStandardMaterial
+                              color="#c9b69a"
+                              map={textures?.terracottaMap}
+                              roughness={0.78}
+                            />
+                          </mesh>
+                          <mesh position={[0, 0.1, 0.08]}>
+                            <boxGeometry args={[edge.length * 0.21, 0.025, 0.025]} />
+                            <meshStandardMaterial color="#272c30" metalness={0.55} />
+                          </mesh>
+                        </group>
+                      ))}
+                    </group>
+                  );
+                })}
+                {/* Dual tall teal-slate glazed vertical staircase shafts */}
+                {[-edge.length * 0.18, edge.length * 0.18].map((sx) => (
+                  <mesh
+                    key={sx}
+                    position={[sx, b.height_units / 2 + 0.08, 0.14]}
+                  >
+                    <boxGeometry args={[0.42, b.height_units + 0.16, 0.12]} />
+                    <meshStandardMaterial
+                      color="#6fa7b8"
+                      map={textures?.windowMap}
+                      roughnessMap={textures?.windowRoughness}
+                      emissive="#123a48"
+                      emissiveIntensity={0.25}
+                      metalness={0.55}
+                      roughness={0.35}
+                      envMapIntensity={1.3}
+                    />
+                  </mesh>
+                ))}
+                {/* Terracotta pitched entrance porch canopy */}
+                <mesh position={[edge.length * 0.38, 0.34, 0.24]} castShadow>
+                  <coneGeometry args={[0.32, 0.2, 4]} />
+                  <meshStandardMaterial color="#b4593d" roughness={0.75} />
+                </mesh>
+                <FasciaSign
+                  title="SIR M. VISVESVARAYA HOSTEL"
+                  position={[0, 0.56, 0.18]}
+                  width={1.6}
+                  height={0.2}
+                  bg="#342c24"
+                  accent="#eab308"
+                />
+              </group>
+            )}
+            {b.id === "osm-133052568" && (
+              <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>
+                {/* Diamond Jubilee Girls Hostel slotted cream louver towers & rooftop pergola */}
+                {[-edge.length * 0.25, edge.length * 0.25].map((lx) => (
+                  <mesh key={lx} position={[lx, b.height_units / 2, 0.08]} castShadow>
+                    <boxGeometry args={[0.36, b.height_units + 0.08, 0.14]} />
+                    <meshStandardMaterial color="#efe8dc" roughness={0.72} />
+                  </mesh>
+                ))}
+                <mesh position={[0, b.height_units + 0.12, 0]} castShadow>
+                  <boxGeometry args={[1.4, 0.04, 0.8]} />
+                  <meshStandardMaterial color="#736e66" metalness={0.35} roughness={0.6} />
+                </mesh>
+                <mesh position={[0, 0.36, 0.28]} castShadow>
+                  <boxGeometry args={[1.6, 0.09, 0.52]} />
+                  <meshStandardMaterial color="#b6563b" roughness={0.76} />
+                </mesh>
+                <FasciaSign
+                  title="DIAMOND JUBILEE"
+                  subtitle="GIRLS HOSTEL BLOCK"
+                  position={[0, 0.42, 0.54]}
+                  width={1.35}
+                  height={0.18}
+                  bg="#8b3722"
+                  accent="#fde047"
+                />
+              </group>
+            )}
+            {b.id === "osm-133052565" && (
+              <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>
+                {/* Chamundi Hostel warm terracotta-infill panels & yellow portico fascia */}
+                {[0.38, 0.88, 1.38].map((ry) => (
+                  <mesh key={ry} position={[0, ry, 0.05]}>
+                    <boxGeometry args={[edge.length * 0.85, 0.16, 0.06]} />
+                    <meshStandardMaterial color="#a6432b" map={textures?.terracottaMap} roughness={0.82} />
+                  </mesh>
+                ))}
+                <FasciaSign
+                  title="CHAMUNDI HOSTEL"
+                  position={[0, 0.48, 0.22]}
+                  width={1.35}
+                  height={0.18}
+                  bg="#2a2d30"
+                  accent="#facc15"
+                />
+              </group>
+            )}
+            {b.id === "osm-581289525" && (
+              <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>
+                {/* Cauvery Block central smoked-glass stairwell & terracotta accent panels */}
+                <mesh position={[0, b.height_units / 2 + 0.08, 0.14]} castShadow>
+                  <boxGeometry args={[0.62, b.height_units + 0.16, 0.16]} />
                   <meshStandardMaterial
-                    color="#d8ecf4"
+                    color="#483b36"
                     map={textures?.windowMap}
-                    roughnessMap={textures?.windowRoughness}
-                    emissive="#1a4152"
-                    emissiveIntensity={0.22}
-                    metalness={0.45}
-                    roughness={0.8}
-                    envMapIntensity={1.25}
+                    emissive="#1a120e"
+                    emissiveIntensity={0.2}
+                    metalness={0.58}
+                    roughness={0.32}
                   />
                 </mesh>
+                <mesh position={[edge.length * 0.22, b.height_units * 0.65, 0.08]} castShadow>
+                  <boxGeometry args={[edge.length * 0.26, b.height_units * 0.55, 0.08]} />
+                  <meshStandardMaterial color="#9e4c36" map={textures?.terracottaMap} roughness={0.84} />
+                </mesh>
+                <FasciaSign
+                  title="CAUVERY BLOCK"
+                  subtitle="BOYS HOSTEL & COMMON MESS"
+                  position={[0, 0.45, 0.24]}
+                  width={1.45}
+                  height={0.19}
+                  bg="#322723"
+                  accent="#f59e0b"
+                />
+              </group>
+            )}
+            {b.id === "osm-1327820775" && (
+              <group position={[cx, roofY + 0.06, cz]} rotation={[0, angle, 0]}>
+                {/* Gymnatorium clear-span curved steel roof trusses (78m arena hall) */}
+                {Array.from({ length: 6 }, (_, ti) => (
+                  <mesh
+                    key={ti}
+                    position={[-edge.length * 0.38 + ti * (edge.length * 0.15), 0.18, 0]}
+                    castShadow
+                  >
+                    <boxGeometry args={[0.16, 0.34, edge.length * 0.46]} />
+                    <meshStandardMaterial color="#9ea9af" metalness={0.45} roughness={0.45} />
+                  </mesh>
+                ))}
               </group>
             )}
             {b.id === "admin" && (
@@ -1267,14 +1534,14 @@ export function LandmarkDetails() {
                         ]}
                         castShadow
                       >
-                        <boxGeometry args={[0.085, b.height_units + 0.08, 0.17]} />
+                        <boxGeometry args={[0.085, b.height_units + 0.1, 0.17]} />
                         <meshStandardMaterial color="#677e4e" roughness={0.7} />
                       </mesh>
                     ),
                   )}
                 </group>
                 <group position={[entX, 0.15, entZ]} rotation={[0, entAngle, 0]}>
-                  {/* Portico overhang canopy, stone-clad columns & ADMINISTRATIVE BLOCK sign */}
+                  {/* Portico overhang canopy, stone-clad columns, broad entry stairs & flagpole */}
                   <mesh position={[0, 0.65, 0.44]} castShadow receiveShadow>
                     <boxGeometry args={[2.15, 0.12, 0.88]} />
                     <meshStandardMaterial color="#6d8355" roughness={0.62} />
@@ -1289,6 +1556,20 @@ export function LandmarkDetails() {
                       />
                     </mesh>
                   ))}
+                  {[0, 1, 2].map((step) => (
+                    <mesh
+                      key={step}
+                      position={[0, -0.02 - step * 0.035, 0.74 + step * 0.14]}
+                      receiveShadow
+                    >
+                      <boxGeometry args={[1.65, 0.04, 0.16]} />
+                      <meshStandardMaterial color="#a6a49a" map={textures?.graniteMap} roughness={0.88} />
+                    </mesh>
+                  ))}
+                  <mesh position={[-1.08, 0.65, 0.92]}>
+                    <cylinderGeometry args={[0.015, 0.022, 1.45, 8]} />
+                    <meshStandardMaterial color="#d8dde0" metalness={0.65} roughness={0.35} />
+                  </mesh>
                   <mesh position={[-0.78, 0.24, 0.2]} castShadow>
                     <boxGeometry args={[0.28, 0.78, 0.08]} />
                     <meshStandardMaterial color="#dad6c8" roughness={0.8} />
@@ -1351,39 +1632,43 @@ export function LandmarkDetails() {
               </group>
             )}
             {b.id === "eee" && (
-              <group position={[entX, 0.15, entZ]} rotation={[0, entAngle, 0]}>
-                {/* Terracotta brick-red ground-floor cladding + projecting cream brise-soleil louver corner bay */}
-                <mesh position={[0, b.height_units * 0.17, 0.03]} receiveShadow>
-                  <boxGeometry args={[edge.length * 0.85, b.height_units * 0.34, 0.08]} />
-                  <meshStandardMaterial
-                    color="#c46a52"
-                    map={textures?.terracottaMap}
-                    bumpMap={textures?.terracottaBump}
-                    bumpScale={0.02}
-                    roughness={0.82}
-                  />
-                </mesh>
-                <group position={[edge.length * 0.28, b.height_units * 0.58, 0.14]}>
-                  <mesh castShadow>
-                    <boxGeometry args={[0.72, b.height_units * 0.6, 0.18]} />
-                    <meshStandardMaterial color="#c7ccd0" roughness={0.75} />
+              <>
+                <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>
+                  {/* Terracotta brick-red ground-floor cladding & cream brise-soleil bay centered along main facade */}
+                  <mesh position={[0, b.height_units * 0.17, 0.03]} receiveShadow>
+                    <boxGeometry args={[edge.length * 0.85, b.height_units * 0.34, 0.08]} />
+                    <meshStandardMaterial
+                      color="#c46a52"
+                      map={textures?.terracottaMap}
+                      bumpMap={textures?.terracottaBump}
+                      bumpScale={0.02}
+                      roughness={0.82}
+                    />
                   </mesh>
-                  {[-0.22, -0.11, 0, 0.11, 0.22].map((ly) => (
-                    <mesh key={ly} position={[0, ly, 0.1]}>
-                      <boxGeometry args={[0.68, 0.025, 0.05]} />
-                      <meshStandardMaterial color="#f0ece1" roughness={0.6} />
+                  <group position={[edge.length * 0.28, b.height_units * 0.58, 0.12]}>
+                    <mesh castShadow>
+                      <boxGeometry args={[0.72, b.height_units * 0.6, 0.16]} />
+                      <meshStandardMaterial color="#c7ccd0" roughness={0.75} />
                     </mesh>
-                  ))}
+                    {[-0.22, -0.11, 0, 0.11, 0.22].map((ly) => (
+                      <mesh key={ly} position={[0, ly, 0.09]}>
+                        <boxGeometry args={[0.68, 0.025, 0.05]} />
+                        <meshStandardMaterial color="#f0ece1" roughness={0.6} />
+                      </mesh>
+                    ))}
+                  </group>
                 </group>
-                <FasciaSign
-                  title="ELECTRICAL & ELECTRONICS"
-                  position={[0, 0.54, 0.12]}
-                  width={1.45}
-                  height={0.2}
-                  bg="#7a3225"
-                  accent="#f3ebd8"
-                />
-              </group>
+                <group position={[entX, 0.15, entZ]} rotation={[0, entAngle, 0]}>
+                  <FasciaSign
+                    title="ELECTRICAL & ELECTRONICS"
+                    position={[0, 0.54, 0.12]}
+                    width={1.45}
+                    height={0.2}
+                    bg="#7a3225"
+                    accent="#f3ebd8"
+                  />
+                </group>
+              </>
             )}
             {b.id === "osm-133053079" && (
               <group position={[cx, 0.15, cz]} rotation={[0, angle, 0]}>

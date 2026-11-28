@@ -37,3 +37,5 @@ RVCE Research/data/*
 docs/qa/*
 !docs/qa/desktop-explorer.jpg
 !docs/qa/dark-explorer.jpg
+!docs/qa/campus-explorer-3d.png
+!docs/qa/campus-infrastructure-modal.png

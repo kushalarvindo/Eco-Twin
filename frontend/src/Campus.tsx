@@ -198,10 +198,14 @@ function CameraActions({
   }, [command, camera, invalidate]);
   useEffect(() => {
     gl.domElement.dataset.renderer = "threejs";
+    const raf = requestAnimationFrame(() => invalidate());
+    const t = window.setTimeout(() => invalidate(), 60);
     return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
       document.body.style.cursor = "auto";
     };
-  }, [gl]);
+  }, [gl, invalidate]);
   return (
     <OrbitControls
       ref={controls}

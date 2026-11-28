@@ -8,7 +8,7 @@
   "source": "https://www.openstreetmap.org/way/55685638",
   "attribution": "© OpenStreetMap contributors · ODbL",
   "retrieved_date": "2026-11-04",
-  "height_policy": "Explicit OSM height if present; otherwise OSM way/relation building:levels × assumed 3.2 m; 4.2 m for open roof canopies (building=roof); otherwise assumed 9.6 m. Facades, window placement and roof details are illustrative.",
+  "height_policy": "Explicit OSM height if present; otherwise OSM way/relation building:levels × assumed 3.2 m; photo-verified level count where OSM omits levels (documented per building); 4.2 m for open roof canopies (building=roof); otherwise assumed 9.6 m. Facades, window placement and roof details are illustrative.",
   "boundary": [
     [
       -30.532,
@@ -1491,9 +1491,9 @@
         "name": "Sir M V Hostel"
       },
       "source_url": "https://www.openstreetmap.org/way/133117221",
-      "height_m": 9.6,
-      "height_units": 1.5999999999999999,
-      "height_basis": "assumed 9.6 m"
+      "height_m": 16.0,
+      "height_units": 2.6666666666666665,
+      "height_basis": "Estimated 5 levels (ground stilt + 4 upper floors × 3.2 m = 16.0 m) from official RVCE Hostel1.JPG and 2012 Wikimedia Commons photo; OSM omits building:levels"
     },
     {
       "id": "osm-133117326",
@@ -3600,7 +3600,7 @@
     {
       "id": "osm-133016407",
       "osm_id": "133016407",
-      "name": "Campus building 6407",
+      "name": "Campus green area 6407",
       "points": [
         [
           38.1813,
@@ -3627,7 +3627,7 @@
     {
       "id": "osm-133016409",
       "osm_id": "133016409",
-      "name": "Campus building 6409",
+      "name": "Campus green area 6409",
       "points": [
         [
           50.6534,
@@ -3690,7 +3690,7 @@
     {
       "id": "osm-133052375",
       "osm_id": "133052375",
-      "name": "Campus building 2375",
+      "name": "Campus green area 2375",
       "points": [
         [
           -3.2858,
@@ -3720,7 +3720,7 @@
     {
       "id": "osm-133117429",
       "osm_id": "133117429",
-      "name": "Campus building 7429",
+      "name": "Campus green area 7429",
       "points": [
         [
           20.3764,
@@ -3758,7 +3758,7 @@
     {
       "id": "osm-532559717",
       "osm_id": "532559717",
-      "name": "Campus building 9717",
+      "name": "Campus green area 9717",
       "points": [
         [
           -38.7364,
@@ -3791,7 +3791,7 @@
     {
       "id": "osm-532559718",
       "osm_id": "532559718",
-      "name": "Campus building 9718",
+      "name": "Campus green area 9718",
       "points": [
         [
           -9.7849,
@@ -3833,7 +3833,7 @@
     {
       "id": "osm-532559719",
       "osm_id": "532559719",
-      "name": "Campus building 9719",
+      "name": "Campus green area 9719",
       "points": [
         [
           -0.2333,
@@ -3874,7 +3874,7 @@
     {
       "id": "osm-532559720",
       "osm_id": "532559720",
-      "name": "Campus building 9720",
+      "name": "Campus green area 9720",
       "points": [
         [
           4.3382,
@@ -3903,7 +3903,7 @@
     {
       "id": "osm-532559721",
       "osm_id": "532559721",
-      "name": "Campus building 9721",
+      "name": "Campus green area 9721",
       "points": [
         [
           1.6944,
@@ -3936,7 +3936,7 @@
     {
       "id": "osm-532559722",
       "osm_id": "532559722",
-      "name": "Campus building 9722",
+      "name": "Campus green area 9722",
       "points": [
         [
           -2.4557,
@@ -3962,7 +3962,7 @@
     {
       "id": "osm-532559723",
       "osm_id": "532559723",
-      "name": "Campus building 9723",
+      "name": "Campus green area 9723",
       "points": [
         [
           3.1447,
@@ -3995,7 +3995,7 @@
     {
       "id": "osm-532559725",
       "osm_id": "532559725",
-      "name": "Campus building 9725",
+      "name": "Campus green area 9725",
       "points": [
         [
           -21.6639,
@@ -4020,7 +4020,7 @@
     {
       "id": "osm-532559735",
       "osm_id": "532559735",
-      "name": "Campus building 9735",
+      "name": "Campus green area 9735",
       "points": [
         [
           -14.0002,
@@ -4078,7 +4078,7 @@
     {
       "id": "osm-533140474",
       "osm_id": "533140474",
-      "name": "Campus building 0474",
+      "name": "Campus green area 0474",
       "points": [
         [
           -11.011,
@@ -4108,7 +4108,7 @@
     {
       "id": "osm-533140475",
       "osm_id": "533140475",
-      "name": "Campus building 0475",
+      "name": "Campus green area 0475",
       "points": [
         [
           -20.0436,
@@ -4138,7 +4138,7 @@
     {
       "id": "osm-581289527",
       "osm_id": "581289527",
-      "name": "Campus building 9527",
+      "name": "Campus green area 9527",
       "points": [
         [
           -27.3493,
@@ -4185,7 +4185,7 @@
     {
       "id": "osm-581289536",
       "osm_id": "581289536",
-      "name": "Campus building 9536",
+      "name": "Outdoor seating area 9536",
       "points": [
         [
           -39.675,
@@ -4235,7 +4235,7 @@
     {
       "id": "osm-581289538",
       "osm_id": "581289538",
-      "name": "Campus building 9538",
+      "name": "Outdoor seating area 9538",
       "points": [
         [
           -15.0092,
@@ -4289,7 +4289,7 @@
     {
       "id": "osm-636268121",
       "osm_id": "636268121",
-      "name": "Campus building 8121",
+      "name": "Campus green area 8121",
       "points": [
         [
           -14.8844,
@@ -4314,7 +4314,7 @@
     {
       "id": "osm-636268126",
       "osm_id": "636268126",
-      "name": "Campus building 8126",
+      "name": "Campus green area 8126",
       "points": [
         [
           -20.3963,
@@ -4351,7 +4351,7 @@
     {
       "id": "osm-636268127",
       "osm_id": "636268127",
-      "name": "Campus building 8127",
+      "name": "Campus green area 8127",
       "points": [
         [
           -20.3963,
@@ -4376,7 +4376,7 @@
     {
       "id": "osm-636268129",
       "osm_id": "636268129",
-      "name": "Campus building 8129",
+      "name": "Campus green area 8129",
       "points": [
         [
           -31.3512,
@@ -4401,7 +4401,7 @@
     {
       "id": "osm-636268130",
       "osm_id": "636268130",
-      "name": "Campus building 8130",
+      "name": "Campus green area 8130",
       "points": [
         [
           -42.9661,
@@ -4430,7 +4430,7 @@
     {
       "id": "osm-636268132",
       "osm_id": "636268132",
-      "name": "Campus building 8132",
+      "name": "Campus green area 8132",
       "points": [
         [
           -44.3784,
@@ -4456,7 +4456,7 @@
     {
       "id": "osm-636268133",
       "osm_id": "636268133",
-      "name": "Campus building 8133",
+      "name": "Campus green area 8133",
       "points": [
         [
           -43.7636,
@@ -4481,7 +4481,7 @@
     {
       "id": "osm-671051778",
       "osm_id": "671051778",
-      "name": "Campus building 1778",
+      "name": "Campus green area 1778",
       "points": [
         [
           -10.9133,
@@ -4511,7 +4511,7 @@
     {
       "id": "osm-672590444",
       "osm_id": "672590444",
-      "name": "Campus building 0444",
+      "name": "Campus green area 0444",
       "points": [
         [
           -11.011,
@@ -4540,7 +4540,7 @@
     {
       "id": "osm-672590446",
       "osm_id": "672590446",
-      "name": "Campus building 0446",
+      "name": "Campus green area 0446",
       "points": [
         [
           -13.3275,
@@ -4570,7 +4570,7 @@
     {
       "id": "osm-672590448",
       "osm_id": "672590448",
-      "name": "Campus building 0448",
+      "name": "Campus green area 0448",
       "points": [
         [
           -13.8754,
@@ -4604,7 +4604,7 @@
     {
       "id": "osm-672590450",
       "osm_id": "672590450",
-      "name": "Campus building 0450",
+      "name": "Campus green area 0450",
       "points": [
         [
           -15.9387,
@@ -4630,7 +4630,7 @@
     {
       "id": "osm-672590452",
       "osm_id": "672590452",
-      "name": "Campus building 0452",
+      "name": "Campus green area 0452",
       "points": [
         [
           -15.5608,
@@ -4657,7 +4657,7 @@
     {
       "id": "osm-672590454",
       "osm_id": "672590454",
-      "name": "Campus building 0454",
+      "name": "Campus green area 0454",
       "points": [
         [
           -13.8682,
@@ -4683,7 +4683,7 @@
     {
       "id": "osm-695545690",
       "osm_id": "695545690",
-      "name": "Campus building 5690",
+      "name": "Campus green area 5690",
       "points": [
         [
           -35.4398,
@@ -4708,7 +4708,7 @@
     {
       "id": "osm-695545691",
       "osm_id": "695545691",
-      "name": "Campus building 5691",
+      "name": "Campus green area 5691",
       "points": [
         [
           -35.3946,
@@ -4733,7 +4733,7 @@
     {
       "id": "osm-695545692",
       "osm_id": "695545692",
-      "name": "Campus building 5692",
+      "name": "Campus green area 5692",
       "points": [
         [
           -35.3621,
@@ -4758,7 +4758,7 @@
     {
       "id": "osm-695545693",
       "osm_id": "695545693",
-      "name": "Campus building 5693",
+      "name": "Campus green area 5693",
       "points": [
         [
           -35.3151,
@@ -4783,7 +4783,7 @@
     {
       "id": "osm-695545694",
       "osm_id": "695545694",
-      "name": "Campus building 5694",
+      "name": "Campus green area 5694",
       "points": [
         [
           -35.2934,
@@ -4808,7 +4808,7 @@
     {
       "id": "osm-695545695",
       "osm_id": "695545695",
-      "name": "Campus building 5695",
+      "name": "Campus green area 5695",
       "points": [
         [
           -36.7093,
@@ -4837,7 +4837,7 @@
     {
       "id": "osm-695545696",
       "osm_id": "695545696",
-      "name": "Campus building 5696",
+      "name": "Campus green area 5696",
       "points": [
         [
           -36.7798,
@@ -4862,7 +4862,7 @@
     {
       "id": "osm-695545697",
       "osm_id": "695545697",
-      "name": "Campus building 5697",
+      "name": "Campus green area 5697",
       "points": [
         [
           -36.8268,
@@ -4887,7 +4887,7 @@
     {
       "id": "osm-695545698",
       "osm_id": "695545698",
-      "name": "Campus building 5698",
+      "name": "Campus green area 5698",
       "points": [
         [
           -36.8594,
@@ -4912,7 +4912,7 @@
     {
       "id": "osm-695545699",
       "osm_id": "695545699",
-      "name": "Campus building 5699",
+      "name": "Campus green area 5699",
       "points": [
         [
           -36.9046,
@@ -4937,7 +4937,7 @@
     {
       "id": "osm-695545700",
       "osm_id": "695545700",
-      "name": "Campus building 5700",
+      "name": "Campus green area 5700",
       "points": [
         [
           -36.9353,
@@ -4962,7 +4962,7 @@
     {
       "id": "osm-695545701",
       "osm_id": "695545701",
-      "name": "Campus building 5701",
+      "name": "Campus green area 5701",
       "points": [
         [
           -34.2282,
@@ -5003,7 +5003,7 @@
     {
       "id": "osm-695545702",
       "osm_id": "695545702",
-      "name": "Campus building 5702",
+      "name": "Campus green area 5702",
       "points": [
         [
           -33.5411,
@@ -5027,7 +5027,7 @@
     {
       "id": "osm-695545703",
       "osm_id": "695545703",
-      "name": "Campus building 5703",
+      "name": "Campus green area 5703",
       "points": [
         [
           -33.145,
@@ -5051,7 +5051,7 @@
     {
       "id": "osm-695545704",
       "osm_id": "695545704",
-      "name": "Campus building 5704",
+      "name": "Campus green area 5704",
       "points": [
         [
           -33.2156,
@@ -5076,7 +5076,7 @@
     {
       "id": "osm-695545705",
       "osm_id": "695545705",
-      "name": "Campus building 5705",
+      "name": "Campus green area 5705",
       "points": [
         [
           -33.6116,
@@ -5105,7 +5105,7 @@
     {
       "id": "osm-695545706",
       "osm_id": "695545706",
-      "name": "Campus building 5706",
+      "name": "Campus green area 5706",
       "points": [
         [
           -34.2282,
@@ -5130,7 +5130,7 @@
     {
       "id": "osm-695545707",
       "osm_id": "695545707",
-      "name": "Campus building 5707",
+      "name": "Campus green area 5707",
       "points": [
         [
           -35.4706,
@@ -5155,7 +5155,7 @@
     {
       "id": "osm-695545708",
       "osm_id": "695545708",
-      "name": "Campus building 5708",
+      "name": "Campus green area 5708",
       "points": [
         [
           -32.9244,
@@ -5180,7 +5180,7 @@
     {
       "id": "osm-695545712",
       "osm_id": "695545712",
-      "name": "Campus building 5712",
+      "name": "Campus green area 5712",
       "points": [
         [
           -0.5732,
@@ -5205,7 +5205,7 @@
     {
       "id": "osm-695555149",
       "osm_id": "695555149",
-      "name": "Campus building 5149",
+      "name": "Campus green area 5149",
       "points": [
         [
           -35.2445,
@@ -5230,7 +5230,7 @@
     {
       "id": "osm-695555150",
       "osm_id": "695555150",
-      "name": "Campus building 5150",
+      "name": "Campus green area 5150",
       "points": [
         [
           -35.4977,
@@ -5254,7 +5254,7 @@
     {
       "id": "osm-695555151",
       "osm_id": "695555151",
-      "name": "Campus building 5151",
+      "name": "Campus green area 5151",
       "points": [
         [
           -36.7581,
@@ -5279,7 +5279,7 @@
     {
       "id": "osm-695555152",
       "osm_id": "695555152",
-      "name": "Campus building 5152",
+      "name": "Campus green area 5152",
       "points": [
         [
           -36.9625,
@@ -5304,7 +5304,7 @@
     {
       "id": "osm-715447529",
       "osm_id": "715447529",
-      "name": "Campus building 7529",
+      "name": "Campus green area 7529",
       "points": [
         [
           -5.9603,
@@ -5330,7 +5330,7 @@
     {
       "id": "osm-715447531",
       "osm_id": "715447531",
-      "name": "Campus building 7531",
+      "name": "Campus green area 7531",
       "points": [
         [
           -33.1107,
@@ -5355,7 +5355,7 @@
     {
       "id": "osm-715447532",
       "osm_id": "715447532",
-      "name": "Campus building 7532",
+      "name": "Campus green area 7532",
       "points": [
         [
           -21.6874,
@@ -5382,7 +5382,7 @@
     {
       "id": "osm-736950244",
       "osm_id": "736950244",
-      "name": "Campus building 0244",
+      "name": "Campus green area 0244",
       "points": [
         [
           -35.1957,
@@ -5411,7 +5411,7 @@
     {
       "id": "osm-736950245",
       "osm_id": "736950245",
-      "name": "Campus building 0245",
+      "name": "Campus green area 0245",
       "points": [
         [
           -35.2355,
@@ -5436,7 +5436,7 @@
     {
       "id": "osm-736950246",
       "osm_id": "736950246",
-      "name": "Campus building 0246",
+      "name": "Campus green area 0246",
       "points": [
         [
           -34.042,
@@ -5461,7 +5461,7 @@
     {
       "id": "osm-736950247",
       "osm_id": "736950247",
-      "name": "Campus building 0247",
+      "name": "Campus green area 0247",
       "points": [
         [
           -34.6062,
@@ -5486,7 +5486,7 @@
     {
       "id": "osm-736950248",
       "osm_id": "736950248",
-      "name": "Campus building 0248",
+      "name": "Campus green area 0248",
       "points": [
         [
           -33.9389,
@@ -5515,7 +5515,7 @@
     {
       "id": "osm-770851387",
       "osm_id": "770851387",
-      "name": "Campus building 1387",
+      "name": "Campus green area 1387",
       "points": [
         [
           2.4159,
@@ -5582,7 +5582,7 @@
     {
       "id": "osm-996235339",
       "osm_id": "996235339",
-      "name": "Campus building 5339",
+      "name": "Campus green area 5339",
       "points": [
         [
           -51.1543,
@@ -5609,7 +5609,7 @@
     {
       "id": "osm-1068853790",
       "osm_id": "1068853790",
-      "name": "Campus building 3790",
+      "name": "Campus green area 3790",
       "points": [
         [
           17.0327,
@@ -5634,7 +5634,7 @@
     {
       "id": "osm-1068853791",
       "osm_id": "1068853791",
-      "name": "Campus building 3791",
+      "name": "Campus green area 3791",
       "points": [
         [
           8.9187,
@@ -5664,7 +5664,7 @@
     {
       "id": "osm-1068853792",
       "osm_id": "1068853792",
-      "name": "Campus building 3792",
+      "name": "Campus green area 3792",
       "points": [
         [
           5.7107,
@@ -5689,7 +5689,7 @@
     {
       "id": "osm-1068853795",
       "osm_id": "1068853795",
-      "name": "Campus building 3795",
+      "name": "Campus green area 3795",
       "points": [
         [
           9.3021,
@@ -5717,7 +5717,7 @@
     {
       "id": "osm-1068853797",
       "osm_id": "1068853797",
-      "name": "Campus building 3797",
+      "name": "Campus green area 3797",
       "points": [
         [
           -13.879,
@@ -5752,7 +5752,7 @@
     {
       "id": "osm-1101392851",
       "osm_id": "1101392851",
-      "name": "Campus building 2851",
+      "name": "Campus green area 2851",
       "points": [
         [
           -4.6366,
@@ -5793,7 +5793,7 @@
     {
       "id": "osm-1198867691",
       "osm_id": "1198867691",
-      "name": "Campus building 7691",
+      "name": "Campus green area 7691",
       "points": [
         [
           -27.8665,
@@ -5819,7 +5819,7 @@
     {
       "id": "osm-1226405407",
       "osm_id": "1226405407",
-      "name": "Campus building 5407",
+      "name": "Campus green area 5407",
       "points": [
         [
           -28.6242,
@@ -5845,7 +5845,7 @@
     {
       "id": "osm-1226405409",
       "osm_id": "1226405409",
-      "name": "Campus building 5409",
+      "name": "Campus green area 5409",
       "points": [
         [
           -27.3493,
@@ -5877,7 +5877,7 @@
     {
       "id": "osm-1226405410",
       "osm_id": "1226405410",
-      "name": "Campus building 5410",
+      "name": "Campus green area 5410",
       "points": [
         [
           -19.9279,
@@ -5905,7 +5905,7 @@
     {
       "id": "osm-1226405411",
       "osm_id": "1226405411",
-      "name": "Campus building 5411",
+      "name": "Campus green area 5411",
       "points": [
         [
           -47.7582,
@@ -5956,7 +5956,7 @@
     {
       "id": "osm-1226405413",
       "osm_id": "1226405413",
-      "name": "Campus building 5413",
+      "name": "Campus green area 5413",
       "points": [
         [
           52.8939,
@@ -6027,7 +6027,7 @@
     {
       "id": "osm-1226405414",
       "osm_id": "1226405414",
-      "name": "Campus building 5414",
+      "name": "Campus green area 5414",
       "points": [
         [
           -15.3401,
@@ -6254,7 +6254,7 @@
     {
       "id": "osm-1226405416",
       "osm_id": "1226405416",
-      "name": "Campus building 5416",
+      "name": "Campus green area 5416",
       "points": [
         [
           -28.6242,
@@ -6284,7 +6284,7 @@
     {
       "id": "osm-1226405418",
       "osm_id": "1226405418",
-      "name": "Campus building 5418",
+      "name": "Campus green area 5418",
       "points": [
         [
           -19.9279,
@@ -6312,7 +6312,7 @@
     {
       "id": "osm-1226405419",
       "osm_id": "1226405419",
-      "name": "Campus building 5419",
+      "name": "Campus green area 5419",
       "points": [
         [
           -39.4724,
@@ -6351,7 +6351,7 @@
     {
       "id": "osm-1226405420",
       "osm_id": "1226405420",
-      "name": "Campus building 5420",
+      "name": "Campus green area 5420",
       "points": [
         [
           -18.6874,
@@ -6385,7 +6385,7 @@
     {
       "id": "osm-1255229374",
       "osm_id": "1255229374",
-      "name": "Campus building 9374",
+      "name": "Campus green area 9374",
       "points": [
         [
           -18.6874,
@@ -6474,7 +6474,7 @@
     {
       "id": "osm-1286468163",
       "osm_id": "1286468163",
-      "name": "Campus building 8163",
+      "name": "Campus green area 8163",
       "points": [
         [
           -10.8826,
@@ -6511,7 +6511,7 @@
     {
       "id": "osm-1313422258",
       "osm_id": "1313422258",
-      "name": "Campus building 2258",
+      "name": "Campus green area 2258",
       "points": [
         [
           20.3764,
@@ -6547,7 +6547,7 @@
     {
       "id": "osm-1313422259",
       "osm_id": "1313422259",
-      "name": "Campus building 2259",
+      "name": "Campus green area 2259",
       "points": [
         [
           8.9187,
@@ -6575,7 +6575,7 @@
     {
       "id": "osm-1313422261",
       "osm_id": "1313422261",
-      "name": "Campus building 2261",
+      "name": "Campus green area 2261",
       "points": [
         [
           -26.7616,
@@ -6603,7 +6603,7 @@
     {
       "id": "osm-1318092292",
       "osm_id": "1318092292",
-      "name": "Campus building 2292",
+      "name": "Campus green area 2292",
       "points": [
         [
           10.671,
@@ -6633,7 +6633,7 @@
     {
       "id": "osm-1318092293",
       "osm_id": "1318092293",
-      "name": "Campus building 2293",
+      "name": "Campus green area 2293",
       "points": [
         [
           17.483,
@@ -6657,7 +6657,7 @@
     {
       "id": "osm-1319007271",
       "osm_id": "1319007271",
-      "name": "Campus building 7271",
+      "name": "Campus green area 7271",
       "points": [
         [
           -11.011,
@@ -6694,7 +6694,7 @@
     {
       "id": "osm-1319007273",
       "osm_id": "1319007273",
-      "name": "Campus building 7273",
+      "name": "Campus green area 7273",
       "points": [
         [
           -29.7598,
@@ -6720,7 +6720,7 @@
     {
       "id": "osm-1319007274",
       "osm_id": "1319007274",
-      "name": "Campus building 7274",
+      "name": "Campus green area 7274",
       "points": [
         [
           -28.975,
@@ -6746,7 +6746,7 @@
     {
       "id": "osm-1319007275",
       "osm_id": "1319007275",
-      "name": "Campus building 7275",
+      "name": "Campus green area 7275",
       "points": [
         [
           -10.6837,
@@ -6771,7 +6771,7 @@
     {
       "id": "osm-1327820763",
       "osm_id": "1327820763",
-      "name": "Campus building 0763",
+      "name": "Campus green area 0763",
       "points": [
         [
           7.8229,
@@ -6812,7 +6812,7 @@
     {
       "id": "osm-1327820765",
       "osm_id": "1327820765",
-      "name": "Campus building 0765",
+      "name": "Campus green area 0765",
       "points": [
         [
           -9.812,
@@ -6838,7 +6838,7 @@
     {
       "id": "osm-1327820766",
       "osm_id": "1327820766",
-      "name": "Campus building 0766",
+      "name": "Campus green area 0766",
       "points": [
         [
           -13.2172,
@@ -6864,7 +6864,7 @@
     {
       "id": "osm-1327820767",
       "osm_id": "1327820767",
-      "name": "Campus building 0767",
+      "name": "Campus green area 0767",
       "points": [
         [
           -3.2858,
@@ -6914,7 +6914,7 @@
     {
       "id": "osm-1327820770",
       "osm_id": "1327820770",
-      "name": "Campus building 0770",
+      "name": "Campus green area 0770",
       "points": [
         [
           -39.4724,
@@ -6969,7 +6969,7 @@
     {
       "id": "osm-1327820772",
       "osm_id": "1327820772",
-      "name": "Campus building 0772",
+      "name": "Campus green area 0772",
       "points": [
         [
           24.0455,
@@ -6997,7 +6997,7 @@
     {
       "id": "osm-1327820773",
       "osm_id": "1327820773",
-      "name": "Campus building 0773",
+      "name": "Campus green area 0773",
       "points": [
         [
           27.0745,
@@ -7032,7 +7032,7 @@
     {
       "id": "osm-1327820774",
       "osm_id": "1327820774",
-      "name": "Campus building 0774",
+      "name": "Campus green area 0774",
       "points": [
         [
           6.8862,
@@ -7057,7 +7057,7 @@
     {
       "id": "osm-1327820778",
       "osm_id": "1327820778",
-      "name": "Campus building 0778",
+      "name": "Campus green area 0778",
       "points": [
         [
           5.6908,
@@ -7082,7 +7082,7 @@
     {
       "id": "osm-1341013543",
       "osm_id": "1341013543",
-      "name": "Campus building 3543",
+      "name": "Campus green area 3543",
       "points": [
         [
           -26.9641,
@@ -7111,7 +7111,7 @@
     {
       "id": "osm-1341013544",
       "osm_id": "1341013544",
-      "name": "Campus building 3544",
+      "name": "Campus green area 3544",
       "points": [
         [
           -42.5556,
@@ -7185,7 +7185,7 @@
     {
       "id": "osm-1341013547",
       "osm_id": "1341013547",
-      "name": "Campus building 3547",
+      "name": "Campus green area 3547",
       "points": [
         [
           -42.8323,
@@ -7209,7 +7209,7 @@
     {
       "id": "osm-1341013549",
       "osm_id": "1341013549",
-      "name": "Campus building 3549",
+      "name": "Campus green area 3549",
       "points": [
         [
           -38.7364,
@@ -7241,7 +7241,7 @@
     {
       "id": "osm-1341013550",
       "osm_id": "1341013550",
-      "name": "Campus building 3550",
+      "name": "Campus green area 3550",
       "points": [
         [
           -31.3512,
@@ -7265,7 +7265,7 @@
     {
       "id": "osm-1341013552",
       "osm_id": "1341013552",
-      "name": "Campus building 3552",
+      "name": "Campus green area 3552",
       "points": [
         [
           -15.0092,
@@ -7293,7 +7293,7 @@
     {
       "id": "osm-1341013553",
       "osm_id": "1341013553",
-      "name": "Campus building 3553",
+      "name": "Campus green area 3553",
       "points": [
         [
           -23.1847,
@@ -7317,7 +7317,7 @@
     {
       "id": "osm-1341013554",
       "osm_id": "1341013554",
-      "name": "Campus building 3554",
+      "name": "Campus green area 3554",
       "points": [
         [
           -18.5933,
@@ -7345,7 +7345,7 @@
     {
       "id": "osm-1341013555",
       "osm_id": "1341013555",
-      "name": "Campus building 3555",
+      "name": "Campus green area 3555",
       "points": [
         [
           -16.3637,
@@ -7369,7 +7369,7 @@
     {
       "id": "osm-1341013557",
       "osm_id": "1341013557",
-      "name": "Campus building 3557",
+      "name": "Campus green area 3557",
       "points": [
         [
           -14.2352,
@@ -7393,7 +7393,7 @@
     {
       "id": "osm-1341013558",
       "osm_id": "1341013558",
-      "name": "Campus building 3558",
+      "name": "Campus green area 3558",
       "points": [
         [
           -3.2858,
@@ -7422,7 +7422,7 @@
     {
       "id": "osm-1341013559",
       "osm_id": "1341013559",
-      "name": "Campus building 3559",
+      "name": "Campus green area 3559",
       "points": [
         [
           -7.9368,
@@ -7447,7 +7447,7 @@
     {
       "id": "osm-1341013560",
       "osm_id": "1341013560",
-      "name": "Campus building 3560",
+      "name": "Campus green area 3560",
       "points": [
         [
           -1.434,
@@ -7471,7 +7471,7 @@
     {
       "id": "osm-1341013561",
       "osm_id": "1341013561",
-      "name": "Campus building 3561",
+      "name": "Campus green area 3561",
       "points": [
         [
           13.6747,
@@ -7496,7 +7496,7 @@
     {
       "id": "osm-1341013562",
       "osm_id": "1341013562",
-      "name": "Campus building 3562",
+      "name": "Campus green area 3562",
       "points": [
         [
           -26.9641,
@@ -7529,7 +7529,7 @@
     {
       "id": "osm-1341013563",
       "osm_id": "1341013563",
-      "name": "Campus building 3563",
+      "name": "Campus green area 3563",
       "points": [
         [
           -23.3131,
@@ -7554,7 +7554,7 @@
     {
       "id": "osm-1341013564",
       "osm_id": "1341013564",
-      "name": "Campus building 3564",
+      "name": "Campus green area 3564",
       "points": [
         [
           -22.7435,
@@ -7579,7 +7579,7 @@
     {
       "id": "osm-1341013565",
       "osm_id": "1341013565",
-      "name": "Campus building 3565",
+      "name": "Campus green area 3565",
       "points": [
         [
           -17.1901,
@@ -7604,7 +7604,7 @@
     {
       "id": "osm-1341013566",
       "osm_id": "1341013566",
-      "name": "Campus building 3566",
+      "name": "Campus green area 3566",
       "points": [
         [
           -27.3493,
@@ -7628,7 +7628,7 @@
     {
       "id": "osm-1341013568",
       "osm_id": "1341013568",
-      "name": "Campus building 3568",
+      "name": "Campus green area 3568",
       "points": [
         [
           -25.4234,
@@ -7652,7 +7652,7 @@
     {
       "id": "osm-1425365489",
       "osm_id": "1425365489",
-      "name": "Campus building 5489",
+      "name": "Campus green area 5489",
       "points": [
         [
           20.6639,
@@ -7680,7 +7680,7 @@
     {
       "id": "osm-1467210435",
       "osm_id": "1467210435",
-      "name": "Campus building 0435",
+      "name": "Campus green area 0435",
       "points": [
         [
           -0.443,
@@ -7704,7 +7704,7 @@
     {
       "id": "osm-1467210437",
       "osm_id": "1467210437",
-      "name": "Campus building 0437",
+      "name": "Campus green area 0437",
       "points": [
         [
           -45.5484,
@@ -7732,7 +7732,7 @@
     {
       "id": "osm-1467210440",
       "osm_id": "1467210440",
-      "name": "Campus building 0440",
+      "name": "Campus green area 0440",
       "points": [
         [
           8.5299,
@@ -7792,7 +7792,7 @@
     {
       "id": "osm-1467210441",
       "osm_id": "1467210441",
-      "name": "Campus building 0441",
+      "name": "Campus green area 0441",
       "points": [
         [
           -4.3454,
@@ -7904,7 +7904,7 @@
     {
       "id": "osm-1467524381",
       "osm_id": "1467524381",
-      "name": "Campus building 4381",
+      "name": "Campus green area 4381",
       "points": [
         [
           -4.3454,
@@ -7932,7 +7932,7 @@
     {
       "id": "osm-1467524382",
       "osm_id": "1467524382",
-      "name": "Campus building 4382",
+      "name": "Campus green area 4382",
       "points": [
         [
           -13.9061,
@@ -7956,7 +7956,7 @@
     {
       "id": "osm-1525677036",
       "osm_id": "1525677036",
-      "name": "Campus building 7036",
+      "name": "Campus green area 7036",
       "points": [
         [
           -31.6405,
@@ -8013,7 +8013,7 @@
     {
       "id": "osm-1525677037",
       "osm_id": "1525677037",
-      "name": "Campus building 7037",
+      "name": "Campus green area 7037",
       "points": [
         [
           -29.3909,
@@ -8040,7 +8040,7 @@
     {
       "id": "osm-1525677038",
       "osm_id": "1525677038",
-      "name": "Campus building 7038",
+      "name": "Campus green area 7038",
       "points": [
         [
           -28.0274,
@@ -8067,7 +8067,7 @@
     {
       "id": "osm-1525677039",
       "osm_id": "1525677039",
-      "name": "Campus building 7039",
+      "name": "Campus green area 7039",
       "points": [
         [
           -29.6134,
@@ -8094,7 +8094,7 @@
     {
       "id": "osm-1525677040",
       "osm_id": "1525677040",
-      "name": "Campus building 7040",
+      "name": "Campus green area 7040",
       "points": [
         [
           -28.2155,
@@ -8121,7 +8121,7 @@
     {
       "id": "osm-1525677041",
       "osm_id": "1525677041",
-      "name": "Campus building 7041",
+      "name": "Campus green area 7041",
       "points": [
         [
           22.3927,
@@ -8162,7 +8162,7 @@
     {
       "id": "osm-1525677042",
       "osm_id": "1525677042",
-      "name": "Campus building 7042",
+      "name": "Campus green area 7042",
       "points": [
         [
           40.4308,
@@ -8203,7 +8203,7 @@
     {
       "id": "osm-1525677043",
       "osm_id": "1525677043",
-      "name": "Campus building 7043",
+      "name": "Campus green area 7043",
       "points": [
         [
           54.6842,
@@ -8241,7 +8241,7 @@
     {
       "id": "osm-1525677044",
       "osm_id": "1525677044",
-      "name": "Campus building 7044",
+      "name": "Campus green area 7044",
       "points": [
         [
           50.7311,
@@ -8281,7 +8281,7 @@
     {
       "id": "osm-581289531",
       "osm_id": "581289531",
-      "name": "Campus building 9531",
+      "name": "Outdoor seating area 9531",
       "points": [
         [
           -12.7506,
@@ -8316,7 +8316,7 @@
     {
       "id": "osm-581289535",
       "osm_id": "581289535",
-      "name": "Campus building 9535",
+      "name": "Outdoor seating area 9535",
       "points": [
         [
           -41.297,
@@ -8351,7 +8351,7 @@
     {
       "id": "garden",
       "osm_id": "636268134",
-      "name": "Campus building 8134",
+      "name": "Mechanical Courtyard Garden",
       "points": [
         [
           -48.2139,
@@ -8394,7 +8394,7 @@
     {
       "id": "osm-695545687",
       "osm_id": "695545687",
-      "name": "Campus building 5687",
+      "name": "Biotechnology Courtyard Garden",
       "points": [
         [
           -32.1523,
@@ -8433,7 +8433,7 @@
     {
       "id": "osm-695545709",
       "osm_id": "695545709",
-      "name": "Campus building 5709",
+      "name": "Campus garden 5709",
       "points": [
         [
           -37.2446,
@@ -8468,7 +8468,7 @@
     {
       "id": "osm-695545710",
       "osm_id": "695545710",
-      "name": "Campus building 5710",
+      "name": "Chemical Courtyard Garden",
       "points": [
         [
           -14.4342,
@@ -8503,7 +8503,7 @@
     {
       "id": "osm-695545728",
       "osm_id": "695545728",
-      "name": "Campus building 5728",
+      "name": "Campus garden 5728",
       "points": [
         [
           -35.4579,
@@ -8554,7 +8554,7 @@
     {
       "id": "osm-695545729",
       "osm_id": "695545729",
-      "name": "Campus building 5729",
+      "name": "Campus garden 5729",
       "points": [
         [
           -41.8974,
@@ -8589,7 +8589,7 @@
     {
       "id": "osm-695545730",
       "osm_id": "695545730",
-      "name": "Campus building 5730",
+      "name": "Campus garden 5730",
       "points": [
         [
           -45.7329,
@@ -8628,7 +8628,7 @@
     {
       "id": "osm-1286468162",
       "osm_id": "1286468162",
-      "name": "Campus building 8162",
+      "name": "Krishna Hostel Courtyard Lawn",
       "points": [
         [
           1.123,
@@ -8663,7 +8663,7 @@
     {
       "id": "parking",
       "osm_id": "1313225783",
-      "name": "Ground parking",
+      "name": "Cricket Ground (CS Ground)",
       "points": [
         [
           -24.0021,
@@ -8701,7 +8701,7 @@
     {
       "id": "osm-1313422266",
       "osm_id": "1313422266",
-      "name": "Campus building 2266",
+      "name": "Campus lawn 2266",
       "points": [
         [
           -0.8101,
@@ -8744,7 +8744,7 @@
     {
       "id": "osm-1313422267",
       "osm_id": "1313422267",
-      "name": "Campus building 2267",
+      "name": "Campus lawn 2267",
       "points": [
         [
           2.9964,
@@ -8779,7 +8779,7 @@
     {
       "id": "osm-1327820764",
       "osm_id": "1327820764",
-      "name": "Campus building 0764",
+      "name": "Campus park 0764",
       "points": [
         [
           5.293,
@@ -9598,6 +9598,372 @@
       "point": [
         -28.9551,
         -20.404
+      ]
+    }
+  ],
+  "context_pois": [
+    {
+      "id": "248677023",
+      "kind": "bus_stop",
+      "name": "RV College",
+      "point": [
+        -26.6965,
+        -39.4175
+      ]
+    },
+    {
+      "id": "1462590139",
+      "kind": "post_office",
+      "name": "R V Vidyanikethan Post",
+      "point": [
+        -21.1793,
+        -30.8737
+      ]
+    },
+    {
+      "id": "5015926778",
+      "kind": "clinic",
+      "name": "Medical Center",
+      "point": [
+        0.9548,
+        -26.6138
+      ]
+    },
+    {
+      "id": "5172791588",
+      "kind": "drinking_water",
+      "name": "Drinking Water",
+      "point": [
+        -15.3257,
+        13.6747
+      ]
+    },
+    {
+      "id": "5218115318",
+      "kind": "drinking_water",
+      "name": "Drinking Water",
+      "point": [
+        -16.0472,
+        12.0532
+      ]
+    },
+    {
+      "id": "7289130216",
+      "kind": "atm",
+      "name": "Kotak Mahindra Bank",
+      "point": [
+        -22.7688,
+        -31.8848
+      ]
+    }
+  ],
+  "context_rivers": [
+    {
+      "id": "172895643",
+      "name": "Vrishabhavati River",
+      "points": [
+        [
+          69.2051,
+          -63.2233
+        ],
+        [
+          81.6899,
+          -47.0652
+        ],
+        [
+          83.2035,
+          -41.0056
+        ],
+        [
+          81.9503,
+          -36.0315
+        ],
+        [
+          75.9249,
+          -30.4173
+        ],
+        [
+          69.6192,
+          -18.647
+        ],
+        [
+          62.8072,
+          -11.1533
+        ],
+        [
+          60.0622,
+          -7.3406
+        ],
+        [
+          55.4184,
+          10.8713
+        ],
+        [
+          45.7654,
+          38.5028
+        ],
+        [
+          42.4146,
+          44.1597
+        ],
+        [
+          38.59,
+          47.785
+        ],
+        [
+          34.3259,
+          48.401
+        ],
+        [
+          32.5031,
+          47.6032
+        ],
+        [
+          30.9805,
+          46.9372
+        ],
+        [
+          25.1142,
+          36.1168
+        ],
+        [
+          1.6673,
+          23.0943
+        ],
+        [
+          -2.5281,
+          23.0238
+        ],
+        [
+          -18.5536,
+          36.0482
+        ]
+      ]
+    },
+    {
+      "id": "1054822214",
+      "name": "Vrishabhavati River",
+      "points": [
+        [
+          64.6355,
+          -62.8207
+        ],
+        [
+          66.7458,
+          -60.6147
+        ],
+        [
+          73.5849,
+          -51.4957
+        ],
+        [
+          78.3879,
+          -44.8017
+        ],
+        [
+          79.0895,
+          -41.6253
+        ],
+        [
+          77.0298,
+          -36.0705
+        ],
+        [
+          72.2269,
+          -30.2985
+        ],
+        [
+          66.8434,
+          -24.7937
+        ],
+        [
+          56.9482,
+          -13.1775
+        ],
+        [
+          55.8813,
+          -10.2795
+        ],
+        [
+          55.1055,
+          -5.3202
+        ],
+        [
+          54.5721,
+          1.2273
+        ],
+        [
+          53.4563,
+          8.5039
+        ],
+        [
+          49.8668,
+          22.3262
+        ],
+        [
+          46.326,
+          31.9294
+        ],
+        [
+          44.6768,
+          36.3933
+        ],
+        [
+          40.9878,
+          42.5066
+        ],
+        [
+          36.8684,
+          45.6087
+        ],
+        [
+          34.4905,
+          46.7238
+        ],
+        [
+          32.8449,
+          45.8295
+        ],
+        [
+          28.532,
+          35.5769
+        ],
+        [
+          1.6745,
+          22.0887
+        ],
+        [
+          -1.3092,
+          21.0423
+        ],
+        [
+          -4.5534,
+          22.0479
+        ],
+        [
+          -7.9115,
+          24.4449
+        ],
+        [
+          -11.586,
+          27.8346
+        ],
+        [
+          -17.1159,
+          36.7811
+        ],
+        [
+          -2.7107,
+          24.6546
+        ],
+        [
+          5.5353,
+          26.8866
+        ],
+        [
+          18.5337,
+          34.1131
+        ],
+        [
+          24.3764,
+          39.7552
+        ],
+        [
+          28.1576,
+          49.2081
+        ],
+        [
+          30.3602,
+          50.7035
+        ],
+        [
+          32.9516,
+          51.6404
+        ],
+        [
+          36.438,
+          51.4846
+        ],
+        [
+          39.9245,
+          49.1005
+        ],
+        [
+          44.0837,
+          44.2822
+        ],
+        [
+          46.666,
+          41.2914
+        ],
+        [
+          55.1742,
+          24.0089
+        ],
+        [
+          59.2412,
+          14.8733
+        ],
+        [
+          60.1001,
+          1.3739
+        ],
+        [
+          61.3985,
+          -1.9008
+        ],
+        [
+          64.2738,
+          -9.1514
+        ],
+        [
+          70.6265,
+          -17.6414
+        ],
+        [
+          78.6591,
+          -28.9515
+        ],
+        [
+          80.2903,
+          -31.2856
+        ],
+        [
+          83.8183,
+          -36.3395
+        ],
+        [
+          84.5959,
+          -38.8126
+        ],
+        [
+          85.7117,
+          -43.323
+        ],
+        [
+          84.4133,
+          -45.8685
+        ],
+        [
+          82.0353,
+          -49.6088
+        ],
+        [
+          81.9105,
+          -49.8055
+        ],
+        [
+          80.0841,
+          -50.9614
+        ],
+        [
+          78.9195,
+          -51.9317
+        ],
+        [
+          70.48,
+          -62.893
+        ]
       ]
     }
   ],
